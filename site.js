@@ -2,7 +2,7 @@
 (function () {
   const friends = Array.from(document.querySelectorAll('.friend'));
   if (!friends.length) return;
-  let turn = 0;
+  let turn = Math.max(0, friends.findIndex((f) => f.classList.contains('star')));
   let timer = null;
 
   function greet(f, ms) {
