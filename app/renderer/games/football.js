@@ -1,5 +1,5 @@
 // Penalty shootout: take turns shooting and saving with your companion.
-// You aim with the mouse (it wobbles a little) and click to shoot; your companion dives to save.
+// You aim with the mouse, left or right and high or low (it wobbles a little), and click to shoot; your companion dives to save.
 // Then your companion shoots and you slide your gloves with the mouse, even after the kick. Their eyes might give it away...
 (async function () {
   const api = window.companion;
@@ -41,6 +41,11 @@
   let aimStart = 0;
   let aimT = 0.5;
   let aimGoal = 0.5; // where you're pointing, from the mouse or arrow keys
+  // How high: 0 is just under the bar, 1 is along the ground; below 0 goes over the bar.
+  let aimV = 0.55;
+  let aimVGoal = 0.55;
+  const AIM_V_MIN = -0.3;
+  const goalY = (v) => GOAL.top + 3 + v * (GOAL.line - GOAL.top - 6);
   let lastFrame = 0;
   let keeper = null; // { from, to, start, dur, eyes, mouth, look }
   let shooter = null; // { start, dur, zone, look, kicked, eyes, mouth }
@@ -171,16 +176,22 @@
       S.drawGrid(ctx, glovesPic, Math.round(x - 9), Math.round(y), 1);
     }
 
-    // The aiming arrow.
+    // Where you're aiming: a little target in the goal, and dots from the ball to it.
     if (phase === 'aim') {
       const x = Math.round(GOAL.left + aimT * (GOAL.right - GOAL.left));
-      const wide = aimT < 0 || aimT > 1;
-      const c = wide ? '#ec6a6a' : '#ff6f9f';
-      rect(x - 2, 3, 5, 1, c);
-      rect(x - 1, 4, 3, 1, c);
-      rect(x, 5, 1, 1, c);
-      ctx.fillStyle = wide ? 'rgba(236, 106, 106, 0.35)' : 'rgba(255, 111, 159, 0.35)';
-      for (let y = GOAL.top; y < GOAL.line; y += 3) ctx.fillRect(x, y, 1, 2);
+      const y = Math.round(goalY(aimV));
+      const off = aimT < 0 || aimT > 1 || aimV < 0;
+      const c = off ? '#ec6a6a' : '#ff6f9f';
+      ctx.fillStyle = off ? 'rgba(236, 106, 106, 0.45)' : 'rgba(255, 111, 159, 0.45)';
+      for (let i = 2; i < 9; i++) {
+        const k = i / 10;
+        ctx.fillRect(Math.round(SPOT.x + (x - SPOT.x) * k), Math.round(SPOT.y + (y - SPOT.y) * k), 1, 1);
+      }
+      rect(x - 4, y, 3, 1, c);
+      rect(x + 2, y, 3, 1, c);
+      rect(x, y - 4, 1, 3, c);
+      rect(x, y + 2, 1, 3, c);
+      rect(x, y, 1, 1, c);
     }
 
     // The shooter (your companion) next to the ball.
@@ -195,16 +206,20 @@
     if (b) drawBall(b.x, b.y, b.r, b.ground);
   }
 
+  // Your aim follows the mouse, with a nervous little wobble (side to side and up and down) that grows each kick.
+  function updateAim(now) {
+    const amp = Math.min(0.08, 0.035 + m.you.length * 0.006);
+    const k = (now - aimStart) / 1000;
+    const wobble = Math.sin(k * 5.3) * amp + Math.sin(k * 11.7 + 1) * amp * 0.45;
+    aimT = Math.max(-0.2, Math.min(1.2, aimGoal + wobble));
+    const wobbleV = Math.sin(k * 4.1 + 2) * amp * 1.2 + Math.sin(k * 9.3) * amp * 0.5;
+    aimV = Math.max(AIM_V_MIN, Math.min(1, aimVGoal + wobbleV));
+  }
+
   function frame(now) {
     const dt = Math.min(0.05, (now - (lastFrame || now)) / 1000);
     lastFrame = now;
-    if (phase === 'aim') {
-      // Your aim follows the mouse, with a nervous little wobble that grows each kick.
-      const amp = Math.min(0.08, 0.035 + m.you.length * 0.006);
-      const k = (now - aimStart) / 1000;
-      const wobble = Math.sin(k * 5.3) * amp + Math.sin(k * 11.7 + 1) * amp * 0.45;
-      aimT = Math.max(-0.2, Math.min(1.2, aimGoal + wobble));
-    }
+    if (phase === 'aim') updateAim(now);
     if ((phase === 'runup' || phase === 'save') && gloves) {
       // Your gloves follow the mouse (or arrow keys) until the ball gets there.
       const d = (gloves.aim != null ? gloves.aim : gloves.to.x) - gloves.to.x;
@@ -279,10 +294,11 @@
     aimStart = performance.now();
     ball = null;
     aimGoal = 0.5;
+    aimVGoal = 0.55;
     keeper = { from: 80, to: 80, start: 0, dur: 380, eyes: 'open', look: 0 };
     renderScore();
     const sudden = m.you.length >= ROUNDS ? ' Sudden death!' : '';
-    setHint(`Your kick.${sudden} Aim with your mouse and click to shoot <span class="keys">(or <kbd>←</kbd> <kbd>→</kbd> and <kbd>Space</kbd>)</span>`);
+    setHint(`Your kick.${sudden} Aim high or low with your mouse and click to shoot <span class="keys">(or <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd> and <kbd>Space</kbd>)</span>`);
   }
 
   function shoot() {
@@ -290,15 +306,20 @@
     phase = 'flight';
     setHint('');
     const t = aimT;
-    const wide = t < 0 || t > 1;
+    const v = aimV;
+    const over = v < 0; // over the bar
+    const wide = t < 0 || t > 1 || over;
     const zone = t < 1 / 3 ? -1 : t < 2 / 3 ? 0 : 1;
     // The keeper reads you a little: they lean towards where you were aiming.
     const aimed = aimGoal < 1 / 3 ? -1 : aimGoal < 2 / 3 ? 0 : 1;
     const dive = weighted([[-1, 0.38], [0, 0.24], [1, 0.38]].map(([z, w]) => [z, w + (z === aimed ? 0.1 : 0)]));
     const nearPost = t < 0.09 || t > 0.91;
-    const saved = !wide && dive === zone && Math.random() < (nearPost ? 0.35 : 0.7);
+    // High shots are harder to reach, most of all in the top corners.
+    const high = v < 0.3;
+    const reach = (nearPost ? 0.35 : 0.7) * (high ? (zone === 0 ? 0.85 : 0.6) : 1);
+    const saved = !wide && dive === zone && Math.random() < reach;
     const tx = GOAL.left + t * (GOAL.right - GOAL.left);
-    const ty = rand(36, 60);
+    const ty = over ? GOAL.top - 12 : goalY(v);
     const now = performance.now();
     const start = { x: SPOT.x, y: SPOT.y, r: 4 };
     const segs = [];
@@ -308,8 +329,12 @@
       const away = dive === 0 ? (Math.random() < 0.5 ? -1 : 1) : dive;
       segs.push({ from: { x: hx, y: ty, r: 2.6 }, to: { x: hx + away * 30, y: GOAL.line + 10, r: 3.2 }, dur: 520, arc: 12, ground: [GOAL.line + 1, GOAL.line + 13] });
     } else {
-      segs.push({ from: start, to: { x: tx, y: ty, r: 2.5 }, dur: 470, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] });
-      if (!wide) segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      segs.push({ from: start, to: { x: tx, y: ty, r: over ? 2.2 : 2.5 }, dur: 470, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] });
+      if (!wide) {
+        // It stays in the net for a moment, where you put it, then drops.
+        segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: ty, r: 2.4 }, dur: 380, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+        segs.push({ from: { x: tx, y: ty, r: 2.4 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260 + (GOAL.line - ty) * 4, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      }
     }
     ball = { segs, start: now };
     keeper = { from: 80, to: zoneX(dive), start: now + 70, dur: 380, eyes: 'squint', look: 0 };
@@ -318,7 +343,7 @@
         m.you.push('miss');
         keeper.eyes = 'happy';
         keeper.mouth = 'smile';
-        showBanner('WIDE!', 'bad');
+        showBanner(over ? 'OVER THE BAR!' : 'WIDE!', 'bad');
       } else if (saved) {
         m.you.push('miss');
         keeper.eyes = 'happy';
@@ -433,7 +458,7 @@
       <h1>Penalty shootout</h1>
       <p>You and ${name} take ${ROUNDS} kicks each.</p>
       <ul>
-        <li><b>Your kick:</b> aim with your mouse, click to shoot. Corners are hard to save, but don't miss!</li>
+        <li><b>Your kick:</b> aim anywhere in the goal with your mouse, high or low, and click to shoot. Top corners are the hardest to save, but don't miss!</li>
         <li><b>${name}'s kick:</b> slide your gloves to catch the ball, even after the kick. Watch ${name}'s eyes...</li>
       </ul>
       <div class="row"><button class="btn primary" data-act="start">Kick off!</button></div>
@@ -497,13 +522,21 @@
     const r = canvas.getBoundingClientRect();
     return ((e.clientX - r.left) / r.width) * W;
   };
+  const pitchY = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return ((e.clientY - r.top) / r.height) * H;
+  };
+  const aimAt = (e) => {
+    aimGoal = Math.max(-0.2, Math.min(1.2, (pitchX(e) - GOAL.left) / (GOAL.right - GOAL.left)));
+    aimVGoal = Math.max(AIM_V_MIN, Math.min(1, (pitchY(e) - GOAL.top - 3) / (GOAL.line - GOAL.top - 6)));
+  };
   canvas.addEventListener('pointermove', (e) => {
     const x = pitchX(e);
-    if (phase === 'aim') aimGoal = Math.max(-0.2, Math.min(1.2, (x - GOAL.left) / (GOAL.right - GOAL.left)));
+    if (phase === 'aim') aimAt(e);
     else if ((phase === 'runup' || phase === 'save') && gloves) gloves.aim = glovesAt(x);
   });
   canvas.addEventListener('click', (e) => {
-    if (phase === 'aim') shoot();
+    if (phase === 'aim') { aimAt(e); updateAim(performance.now()); shoot(); } // a tap aims and shoots at once
     else if ((phase === 'runup' || phase === 'save') && gloves) gloves.aim = glovesAt(pitchX(e));
   });
   document.addEventListener('keydown', (e) => {
@@ -514,6 +547,9 @@
       if (phase === 'aim') shoot();
       else if (phase === 'intro' || phase === 'end') start();
     }
+    // Up and down aim high or low on your kick.
+    const up = { ArrowUp: -1, w: -1, ArrowDown: 1, s: 1 }[e.key];
+    if (phase === 'aim' && up) { e.preventDefault(); aimVGoal = Math.max(AIM_V_MIN, Math.min(1, aimVGoal + up * 0.1)); return; }
     const dir = { ArrowLeft: -1, a: -1, ArrowDown: 0, s: 0, ArrowUp: 0, w: 0, ArrowRight: 1, d: 1 }[e.key];
     if (dir === undefined) return;
     if ((phase === 'runup' || phase === 'save') && gloves) { e.preventDefault(); gloves.aim = zoneX(dir); }
