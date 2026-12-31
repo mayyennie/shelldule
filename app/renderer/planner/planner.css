@@ -406,6 +406,8 @@ html[data-mode='dark'] .focus-say.on { box-shadow: var(--glow); }
 .focus-clock { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; line-height: 1; margin-top: 6px; }
 .focus-phase { color: var(--ink-2); font-weight: 700; margin: 6px 0 16px; }
 .focus-btns { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.focus-subject { display: flex; align-items: center; justify-content: center; gap: 8px; margin: -6px 0 14px; color: var(--ink-2); font-weight: 700; font-size: 14px; }
+.focus-subject select { width: auto; max-width: 200px; min-height: 32px; font-weight: 400; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 10px; }
 .tile { background: var(--card-2); border: 2px solid var(--line-2); box-shadow: var(--sunk); padding: 10px 12px; }
 .tile .n { font-size: 24px; font-weight: 800; }

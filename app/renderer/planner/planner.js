@@ -947,6 +947,10 @@
       : `${f.paused ? `<button class="btn primary" data-a="focus-resume">${icon('play')} Resume</button>` : `<button class="btn" data-a="focus-pause">${icon('pause')} Pause</button>`}
          <button class="btn" data-a="focus-skip">${icon('skip')} ${f.phase === 'work' ? 'Skip to break' : 'End break'}</button>
          <button class="btn danger" data-a="focus-stop">${icon('stop')} Stop</button>`;
+    // Pick a subject before you start, and its plant in the subject garden grows from your focus time.
+    const subject = !state.tags.length ? ''
+      : idle ? `<label class="focus-subject">Studying:<select id="f-tag">${tagOptions(f.tagId || '')}</select></label>`
+        : f.tagId ? `<div class="focus-subject">Studying: ${UI.tagChip(state, f.tagId)}</div>` : '';
     return `<div class="page-head">
         <div><h1>Focus Nook</h1><div class="sub">Work in short, focused rounds with breaks in between. ${esc(petName())} keeps you company.</div></div>
       </div>
@@ -957,6 +961,7 @@
           <button class="focus-pet-btn" data-a="focus-cheer" title="Cheer me on!" aria-label="Ask ${esc(petName())} to cheer you on"><img class="focus-pet" src="${focusPetSrc(0)}" alt=""></button>
           <div class="focus-clock" data-clock>${UI.mmss(left)}</div>
           <div class="focus-phase">${label}</div>
+          ${subject}
           <div class="focus-btns">${btns}</div>
           <p class="sub">Each finished session gives +15 XP and a treat.</p>
         </section>
@@ -2410,10 +2415,12 @@
       }
       case 'edit-habit': { const h = find(state.habits); if (h) openHabit(h); break; }
       case 'del-habit': { const h = find(state.habits); if (h && (await confirmDelete(h.name))) act({ type: 'habit/delete', id }); break; }
-      case 'focus-start':
-        act({ type: 'focus/start' });
+      case 'focus-start': {
+        const pick = document.getElementById('f-tag');
+        act(pick ? { type: 'focus/start', tagId: pick.value || null } : { type: 'focus/start' });
         if (st().studyCall) api.command('openCall');
         break;
+      }
       case 'open-call': api.command('openCall'); break;
       case 'focus-pause': act({ type: 'focus/pause' }); break;
       case 'focus-resume': act({ type: 'focus/resume' }); break;
