@@ -1743,7 +1743,7 @@
     } else {
       fields = `<label>${kind === 'todo' ? 'What to do' : "What's due"}<input id="m-title" value="${esc(d.title)}" maxlength="${kind === 'todo' ? 200 : 120}" required autocomplete="off"></label>
         <div class="two"><label>${kind === 'todo' ? 'Day' : 'Due date'}<input type="date" id="m-date" value="${d.date || ''}" required></label>
-          <label>${kind === 'todo' ? 'Time (optional)' : 'Due time (optional)'}<input type="time" id="m-time" value="${d.time || ''}"></label></div>
+          <label>${kind === 'todo' ? 'Time (optional)' : 'Due time (optional)'}<span class="time-wrap"><input type="time" id="m-time" value="${d.time || ''}"><button type="button" class="icon-btn" data-a="m-clear-time" title="No set time" aria-label="Clear the time" ${d.time ? '' : 'hidden'}>${icon('x')}</button></span></label></div>
         <div class="two">${pri}${tag}</div>
         <label>Notes<textarea id="m-notes" maxlength="2000">${esc(d.notes || '')}</textarea></label>
         ${kind === 'deadline' ? `<p class="note">${esc(petName())} reminds you 3 days and 1 day before, on the day, and an hour before a set time.</p>` : ''}`;
@@ -2130,6 +2130,13 @@
       case 'quit': api.command('quit'); break;
       case 'finish-welcome': await finishWelcome(); break;
       case 'm-cancel': closeModal(); break;
+      case 'm-clear-time': {
+        const t = document.getElementById('m-time');
+        if (t) t.value = '';
+        if (modal && modal.data) modal.data.time = '';
+        el.hidden = true;
+        break;
+      }
       case 'm-delete': deleteItem(); break;
       case 'm-kind': {
         readItemForm();
@@ -2207,7 +2214,27 @@
       const text = e.target.value.trim();
       if (out) out.textContent = text ? describeParse(P.parseQuickAdd(text, new Date())) : 'Try “call mum tomorrow 6pm” or “maths class every mon 9-11am”.';
     }
+    // The clear button shows while there's a time, or part of one.
+    if (e.target.id === 'm-time') {
+      const x = e.target.parentElement.querySelector('[data-a="m-clear-time"]');
+      if (x) x.hidden = !e.target.value && !e.target.validity.badInput;
+    }
   });
+
+  // A time box with only part of a time left in it (say the hour wiped but not AM/PM) would stop
+  // the form saving. Count it as no time, then save.
+  document.addEventListener('invalid', (e) => {
+    const t = e.target;
+    if (!(t instanceof HTMLInputElement) || t.type !== 'time' || !t.validity.badInput) return;
+    e.preventDefault();
+    t.value = '';
+    if (t.id === 'm-time' && modal && modal.data) modal.data.time = '';
+    const form = t.form;
+    if (form && !form.dataset.retry) {
+      form.dataset.retry = '1';
+      setTimeout(() => { delete form.dataset.retry; form.requestSubmit(); }, 0);
+    }
+  }, true);
 
   document.addEventListener('submit', async (e) => {
     e.preventDefault();

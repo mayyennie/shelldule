@@ -43,9 +43,19 @@
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
+  // A fair roll from 0 to n - 1, using the browser's crypto randomness where there is one.
+  function randInt(n) {
+    if (window.crypto && window.crypto.getRandomValues) {
+      const a = new Uint32Array(1);
+      const limit = Math.floor(0x100000000 / n) * n;
+      do window.crypto.getRandomValues(a); while (a[0] >= limit);
+      return a[0] % n;
+    }
+    return Math.floor(Math.random() * n);
+  }
   function shuffle(list) {
     for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = randInt(i + 1);
       [list[i], list[j]] = [list[j], list[i]];
     }
     return list;
@@ -64,9 +74,28 @@
   const setHint = (html) => { hint.innerHTML = html; };
 
   // ---------- the cards ----------
+  // Every game is a fresh shuffle. It's also never a copy of the last board, brings in at
+  // least 3 snacks you didn't have last time, and keeps pairs from bunching up side by side.
+  let lastDeal = null;
+  function touching(ids) {
+    let n = 0;
+    ids.forEach((id, i) => {
+      if (i % COLS < COLS - 1 && ids[i + 1] === id) n++;
+      if (ids[i + COLS] === id) n++;
+    });
+    return n;
+  }
   function deal() {
-    const snacks = shuffle(Object.keys(G.TREATS)).slice(0, PAIRS);
-    const cards = shuffle(snacks.concat(snacks)).map((id) => ({ id, up: false, owner: null }));
+    let snacks;
+    let ids;
+    for (let tries = 0; tries < 60; tries++) {
+      snacks = shuffle(Object.keys(G.TREATS)).slice(0, PAIRS);
+      ids = shuffle(snacks.concat(snacks));
+      const kept = lastDeal ? snacks.filter((x) => lastDeal.snacks.includes(x)).length : 0;
+      if (touching(ids) <= 1 && kept <= PAIRS - 3 && (!lastDeal || ids.join() !== lastDeal.ids.join())) break;
+    }
+    lastDeal = { snacks, ids };
+    const cards = ids.map((id) => ({ id, up: false, owner: null }));
     const paw = UI.iconURL('fx', 'paw', 3);
     board.innerHTML = cards.map((c, i) => `<button class="card" data-i="${i}">
         <span class="in"><span class="back"><img src="${paw}" alt=""></span><span class="face" data-pet="${esc(petName())}"><img src="${UI.iconURL('treat', c.id, 4)}" alt=""></span></span>

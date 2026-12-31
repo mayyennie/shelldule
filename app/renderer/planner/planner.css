@@ -590,6 +590,10 @@ html[data-mode='dark'] .w-pet.on { box-shadow: var(--glow); }
 .modal form { display: flex; flex-direction: column; gap: 12px; }
 .modal h2 { margin: 0; font-family: var(--round); font-size: 18px; }
 .modal .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: end; }
+.time-wrap { display: flex; align-items: center; gap: 4px; }
+.time-wrap input { flex: 1; min-width: 0; }
+.time-wrap .icon-btn { width: 30px; height: 30px; }
+.time-wrap .icon-btn[hidden] { display: none; }
 .modal label.inline { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
 .modal-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .modal .note { font-size: 12px; color: var(--ink-2); margin: -4px 0 0; }
