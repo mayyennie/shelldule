@@ -45,6 +45,9 @@
   // The study call's sounds: which ones play, and how loud (0-100). They start quiet.
   const CALL_SOUNDS = { on: true, volume: 30, pencil: true, keys: true, pages: true };
   const CALL_SOUND_KINDS = ['pencil', 'keys', 'pages'];
+  const CALL_SCENES = ['bedroom', 'cafe', 'library', 'plain']; // where you are in the study call
+  // Wall colours for your plain wall or bedroom in the study call ('' is your companion's own colour).
+  const CALL_WALLS = ['#bde8c6', '#bcd5f7', '#ffc2d8', '#ffe09a', '#ffc9a8', '#d8c6f2', '#bfe7e4', '#e8dccb'];
   // How small and how big the floating focus timer can be.
   const TIMER_MIN = { w: 200, h: 136 };
   const TIMER_MAX = { w: 640, h: 460 };
@@ -103,6 +106,8 @@
         studyMode: false, // keep studying without the focus timer (in class, at the library)
         studyCall: true, // Start in the Focus Nook opens the study call, where everyone studies with you
         callSounds: Object.assign({}, CALL_SOUNDS),
+        callScene: 'bedroom', // your background in the study call
+        callWall: '', // its wall colour: '' for your companion's colour, or one of CALL_WALLS
         petNames: names,
         petDesigns: designs,
         petSize: 4,
@@ -316,6 +321,8 @@
     s.settings.studyMode = !!s.settings.studyMode;
     s.settings.studyCall = s.settings.studyCall !== false;
     s.settings.callSounds = cleanCallSounds(s.settings.callSounds);
+    if (!CALL_SCENES.includes(s.settings.callScene)) s.settings.callScene = 'bedroom';
+    if (!CALL_WALLS.includes(s.settings.callWall)) s.settings.callWall = '';
     const hs = s.settings.holidayRegion;
     if (hs !== null && hs !== 'none' && !Plan.HOLIDAY_REGIONS[hs]) s.settings.holidayRegion = null;
     if (!Plan.MY_STATES[s.settings.holidayState]) s.settings.holidayState = '';
@@ -1269,6 +1276,8 @@
       const st = s.settings;
       for (const k of ['showPet', 'showTodoWidget', 'todoOnTop', 'showDeadlineWidget', 'deadlineOnTop', 'startAtLogin', 'use24h', 'onboarded', 'sidebarCollapsed', 'showTimer', 'studyMode', 'studyCall']) if (k in p) st[k] = !!p[k];
       if (isObj(p.callSounds)) st.callSounds = cleanCallSounds(Object.assign({}, st.callSounds, p.callSounds));
+      if ('callScene' in p && CALL_SCENES.includes(p.callScene)) st.callScene = p.callScene;
+      if ('callWall' in p && (p.callWall === '' || CALL_WALLS.includes(p.callWall))) st.callWall = p.callWall;
       if ('studyProp' in p && STUDY_PROPS.includes(p.studyProp)) st.studyProp = p.studyProp;
       if ('mode' in p && MODES.includes(p.mode)) st.mode = p.mode;
       if ('userName' in p) st.userName = str(p.userName, 30);
@@ -1639,7 +1648,7 @@
   }
 
   return {
-    TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, CALL_SOUNDS, CALL_SOUND_KINDS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
+    TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, CALL_SOUNDS, CALL_SOUND_KINDS, CALL_SCENES, CALL_WALLS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
     TOP3_MAX, MAX_STEPS, STEP_MAX, top3For, EXAM_DAYS,
     GARDEN_STAGES, GARDEN_STAGE_NAME, GARDEN_AT, GARDEN_POINTS, GARDEN_FOCUS, FLOWER_KINDS, MAX_BOUQUETS, BOUQUET_NAME_MAX, gardenPoints, gardenStage, gardenPlants,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,

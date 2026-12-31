@@ -920,7 +920,8 @@
   /** The study call: everyone studies with you, like a video call, with soft study sounds. */
   function callCard() {
     const s = st();
-    const pets = [s.activePet].concat(state.unlocked.pets.filter((p) => p !== s.activePet));
+    // Everyone comes to the call, even friends who haven't moved in yet.
+    const pets = [s.activePet].concat(state.unlocked.pets, G.PET_ORDER).filter((p, i, all) => G.PETS[p] && all.indexOf(p) === i);
     const running = state.focus.phase !== 'idle';
     // You're on camera as the companion you're with; the others join you.
     const others = pets.slice(1);

@@ -6,13 +6,15 @@
 (async function () {
   const api = window.companion;
   const G = window.LCGame;
+  const A = window.LCActions;
   const Snd = window.LCStudySounds;
+  const Scenes = window.LCCallScenes;
   const { esc, icon } = window.UI;
 
   const root = document.getElementById('app');
   let state = await api.getState();
   let crew = [];
-  let mixerOpen = false;
+  let pop = ''; // the pop-up open above the call bar: 'mixer', 'scene' or none
   let talk = null; // { id, line, until }: who's talking right now
   let talkTimer = null;
   let hop = '';
@@ -24,7 +26,23 @@
     reading: { prop: 'reading', doing: 'is reading', sound: 'pages' },
     writing: { prop: 'notes', doing: 'is writing notes', sound: 'pencil' },
   };
+  // What they chat about in the call: what they're doing, a cheer for you, or a word to a friend.
+  // {name} is you, {friend} another companion in the call.
+  const CHAT = {
+    typing: ['Typing up my notes. Clack clack!', 'Just finished a whole paragraph!', 'My essay is coming along nicely.', 'Oops, a typo. Fixed it!', 'Almost done with this page!', 'Saving my work. Safety first!'],
+    reading: ['This chapter is really good.', 'Just turned another page!', 'Learning so much from this book.', 'Hmm, let me read that bit again.', 'Only a few pages left in this chapter!', 'Ooh, I didn\'t know that!'],
+    writing: ['Writing it all down so I remember.', 'My notes are looking so neat!', 'Just drew a little diagram.', 'Underlining the important bits!', 'One more page of notes to go.', 'Colour coding my notes. So pretty!'],
+    cheer: ['You\'re doing great, {name}!', 'Keep going, {name}. We\'re right here.', 'So proud of how hard you\'re working!', 'Look at us, all studying together!', 'You\'ve got this!', 'Little steps add up, {name}!', 'Nice and steady. You\'re doing so well.'],
+    friend: ['{friend}, can I borrow a pencil?', 'Hey {friend}, you\'re working so hard!', '{friend}, want to swap notes later?', 'How\'s it going, {friend}?', '{friend}, you\'re so focused today!'],
+    mug: ['Mmm, this cocoa is so warm.', 'Cocoa break! The best kind of break.', 'Careful, {name}, it\'s hot!', 'A little sip, then back to work.'],
+    stretch: ['Big stretch! Ahh, that\'s better.', 'Stretch with me, {name}!', 'Reach up high! Now wiggle!', 'My back says thank you.'],
+    rest: ['Good work, {name}! Enjoy your break.', 'Rest your eyes a little.', 'Grab some water, {name}!', 'That was a great round!'],
+    idle: ['Hi {name}! Ready when you are.', 'Press start and we\'ll study together!', 'I brought my notes!', 'What are we studying today, {name}?', 'Snacks ready, books open!'],
+    paused: ['I\'ll wait right here for you.', 'Take your time, {name}.', 'No rush. We\'ll be here!'],
+  };
   const TURNS = ['writing', 'reading', 'typing'];
+  const PLACES = ['cafe', 'library', 'bedroom', 'plain'];
+  const PET_PLACE = { cat: 'cafe', dog: 'library', rabbit: 'bedroom', turtle: 'bedroom', penguin: 'plain' }; // where each likes to study
   const SWITCH_MS = 7 * 60000; // the others swap what they're studying every few minutes
   const SOUNDS = [['pencil', 'Pencil', 'edit'], ['keys', 'Keyboard', 'monitor'], ['pages', 'Pages', 'book']];
 
@@ -33,14 +51,23 @@
   const working = () => state.focus.phase === 'work' && !state.focus.paused;
   const resting = () => (state.focus.phase === 'short' || state.focus.phase === 'long') && !state.focus.paused;
 
-  /** Everyone in the call: you first, on camera as the companion you're with, then the other friends you've unlocked. */
+  /** Everyone in the call: you first, on camera as the companion you're with, then everyone else. Friends who
+   *  haven't moved in yet come too (after the ones who have), so the call never feels empty. */
   function people() {
     const s = st();
-    const others = state.unlocked.pets.filter((p, i, all) => p !== s.activePet && G.PETS[p] && all.indexOf(p) === i);
+    const others = state.unlocked.pets.concat(G.PET_ORDER).filter((p, i, all) => p !== s.activePet && G.PETS[p] && all.indexOf(p) === i);
     const turn = Math.floor(Date.now() / SWITCH_MS);
+    // Each friend studies in their own favourite place. One who'd be in the same place as you goes somewhere else:
+    // wherever the fewest people are.
+    const homes = others.map((p) => PET_PLACE[p] || 'plain');
+    const count = (x) => [s.callScene].concat(homes).filter((h) => h === x).length;
+    const places = homes.map((h) => (h === s.callScene && h !== 'plain'
+      ? PLACES.filter((x) => x !== s.callScene).sort((a, b) => count(a) - count(b))[0] : h));
     // you study the way you picked in Study mode; the others take turns
-    return [{ id: 'you', kind: 'you', pet: s.activePet, name: s.userName || 'You', act: s.studyProp === 'book' ? 'reading' : 'typing' }]
-      .concat(others.map((p, i) => ({ id: p, kind: 'pet', pet: p, name: s.petNames[p] || G.PETS[p].name, act: TURNS[(i + turn) % TURNS.length] })));
+    return [{ id: 'you', kind: 'you', pet: s.activePet, name: s.userName || 'You', act: s.studyProp === 'book' ? 'reading' : 'typing', scene: s.callScene }]
+      .concat(others.map((p, i) => ({
+        id: p, kind: 'pet', pet: p, name: s.petNames[p] || G.PETS[p].name, act: TURNS[(i + turn) % TURNS.length], scene: places[i],
+      })));
   }
 
   function left() {
@@ -78,18 +105,28 @@
   // Each companion's corner has a wall colour of its own.
   const WALLS = { cat: '#ffc9a8', dog: '#ffe09a', rabbit: '#ffc2d8', turtle: '#bde8c6', penguin: '#bcd5f7' };
   const tint = (pet) => WALLS[pet] || '#e8dcf5';
+  /** The class and style for a tile's background: a place (café, library, bedroom), or a plain wall in its colour. */
+  /** Your wall: the colour you picked, or your companion's. */
+  const myWall = () => st().callWall || tint(st().activePet);
+  function place(p) {
+    const wall = p.kind === 'you' ? myWall() : tint(p.pet);
+    const bg = Scenes.url(p.scene, { night: UI.modeOf(state) === 'dark', tint: wall });
+    return { cls: bg ? 'scene' : '', style: `--tint:${wall}${bg ? `;--scene:url(${bg})` : ''}` };
+  }
+  const WALL_NAMES = ['Mint', 'Sky blue', 'Pink', 'Butter', 'Peach', 'Lilac', 'Aqua', 'Oat'];
 
   function tileHTML(p) {
     const a = anim.get(p.id);
+    const bg = place(p);
     if (p.kind === 'you') {
       // your camera: the companion you're with, studying along with you
-      return `<div class="tile pet you" data-tile="you" style="--tint:${tint(p.pet)}" role="group" aria-label="${esc(p.name)} (you), ${youDoing()}">
+      return `<div class="tile pet you ${bg.cls}" data-tile="you" style="${bg.style}" role="group" aria-label="${esc(p.name)} (you), ${youDoing()}">
         <img class="pet-img" src="${a && a.src ? a.src : frameSrc(p, Date.now())}" alt="">
         <span class="tag"><b>${esc(p.name)}</b><span data-doing>${st().userName ? '(you) · ' : ''}${youDoing()}</span></span>
       </div>`;
     }
     const talking = talk && talk.id === p.id;
-    return `<button type="button" class="tile pet ${talking ? 'talking' : ''} ${hop === p.id ? 'hop' : ''}" data-tile="${p.id}" data-act="cheer" style="--tint:${tint(p.pet)}" aria-label="${esc(p.name)} ${doing(p)}. Click for a cheer.">
+    return `<button type="button" class="tile pet ${bg.cls} ${talking ? 'talking' : ''} ${hop === p.id ? 'hop' : ''}" data-tile="${p.id}" data-act="cheer" style="${bg.style}" aria-label="${esc(p.name)} ${doing(p)}. Click for a cheer.">
         <img class="pet-img" src="${a && a.src ? a.src : frameSrc(p, Date.now())}" alt="">
         <span class="bubble ${talking ? 'on' : ''}" aria-live="polite">${talking ? esc(talk.line) : ''}</span>
         <span class="tag"><b>${esc(p.name)}</b><span data-doing>${doing(p)}</span>${talking ? `<i class="wave" aria-hidden="true"><s></s><s></s><s></s></i>` : ''}</span>
@@ -119,11 +156,12 @@
       <footer class="bar">
         <div class="ctrls">
           <button class="cbtn ${snd.on ? '' : 'off'}" data-act="sound" aria-pressed="${snd.on}" aria-label="Study sounds ${snd.on ? 'on' : 'off'}" title="Study sounds (M)">${icon(snd.on ? 'sound' : 'mute')}<span>${snd.on ? 'Sound' : 'Muted'}</span></button>
-          <button class="cbtn ${mixerOpen ? 'open' : ''}" data-act="mixer" aria-expanded="${mixerOpen}" aria-controls="mixer" title="Choose the sounds">${icon('sliders')}<span>Mixer</span></button>
+          <button class="cbtn ${pop === 'mixer' ? 'open' : ''}" data-act="mixer" aria-expanded="${pop === 'mixer'}" aria-controls="mixer" title="Choose the sounds">${icon('sliders')}<span>Mixer</span></button>
+          <button class="cbtn ${pop === 'scene' ? 'open' : ''}" data-act="scenes" aria-expanded="${pop === 'scene'}" aria-controls="scenes" title="Choose your background">${icon('image')}<span>Background</span></button>
           ${ctrls}
         </div>
         <button class="leave" data-act="leave" title="${idle ? 'Close the call' : 'Leave the call and stop the timer'}">${icon('phone')}<span>Leave</span></button>
-        ${mixerOpen ? mixerHTML() : ''}
+        ${pop === 'mixer' ? mixerHTML() : pop === 'scene' ? scenesHTML() : ''}
       </footer>
     </div>`;
   }
@@ -136,6 +174,25 @@
         <input type="checkbox" class="toggle" data-snd="${k}" ${snd[k] ? 'checked' : ''}><i aria-hidden="true"></i></label>`).join('')}
       <label class="mix-vol">${icon('sound')}<span class="sr">Volume</span>
         <input type="range" id="call-vol" min="0" max="100" step="5" value="${snd.volume}" data-vol aria-label="Volume"></label>
+    </div>`;
+  }
+
+  function scenesHTML() {
+    const s = st();
+    const night = UI.modeOf(state) === 'dark';
+    return `<div class="mixer scenes" id="scenes" role="group" aria-label="Your background">
+      <div class="mix-head"><b>Your background</b></div>
+      <div class="scene-grid">${A.CALL_SCENES.map((id) => {
+        const on = s.callScene === id;
+        const bg = Scenes.url(id, { night, tint: myWall() });
+        return `<button type="button" class="scene-opt ${on ? 'on' : ''}" data-act="scene" data-scene="${id}" aria-pressed="${on}">
+          <span class="scene-pic" style="--tint:${myWall()}${bg ? `;background-image:url(${bg})` : ''}"></span><span>${esc(Scenes.NAMES[id])}</span></button>`;
+      }).join('')}</div>
+      ${s.callScene === 'plain' || s.callScene === 'bedroom' ? `<div class="walls"><span>Wall colour</span>
+        <div class="swatches">${A.CALL_WALLS.map((c, i) => {
+          const on = c === myWall();
+          return `<button type="button" class="swatch ${on ? 'on' : ''}" data-act="wall" data-wall="${c}" style="--c:${c}" aria-pressed="${on}" aria-label="${WALL_NAMES[i]}" title="${WALL_NAMES[i]}"></button>`;
+        }).join('')}</div></div>` : ''}
     </div>`;
   }
 
@@ -292,6 +349,36 @@
     setTimeout(() => { hop = ''; const e = root.querySelector(`[data-tile="${p.id}"]`); if (e) e.classList.remove('hop'); }, 600);
     clearTimeout(talkTimer);
     talkTimer = setTimeout(() => { talk = null; paintTalk(); }, 6000);
+    nextChat = Date.now() + 6000 + chatGap();
+  }
+
+  // ---------- chatting: every so often someone says something ----------
+  let nextChat = Date.now() + 3000;
+  /** How long until someone chats again: now and then while you focus, more often on breaks. */
+  function chatGap() {
+    if (state.focus.paused) return rand(30000, 50000);
+    if (working()) return rand(20000, 40000);
+    if (resting()) return rand(8000, 15000);
+    return rand(7000, 12000);
+  }
+  /** One of them says what they're doing, cheers you on, or has a word with a friend. */
+  function chat() {
+    const pets = crew.filter((p) => p.kind === 'pet');
+    if (!pets.length) return;
+    const p = pets[Math.floor(Math.random() * pets.length)];
+    const friends = pets.filter((x) => x !== p);
+    let list = CHAT.idle;
+    if (state.focus.paused) list = CHAT.paused;
+    else if (working()) {
+      const r = Math.random();
+      list = r < 0.5 ? CHAT[p.act] : r < 0.82 || !friends.length ? CHAT.cheer : CHAT.friend;
+    } else if (resting()) {
+      const a = anim.get(p.id);
+      list = Math.random() < 0.7 ? CHAT[a && a.rest === 'stretch' ? 'stretch' : 'mug'] : CHAT.rest;
+    }
+    let line = G.pick(list, st().userName);
+    if (line.includes('{friend}')) line = line.replace(/\{friend\}/g, friends.length ? friends[Math.floor(Math.random() * friends.length)].name : 'friend');
+    cheer(line, p.id);
   }
 
   // ---------- buttons ----------
@@ -302,7 +389,7 @@
     const el = e.target.closest('[data-act]');
     Snd.wake().then((ok) => { if (ok && root.querySelector('.wake')) render(); });
     if (!el) {
-      if (mixerOpen && !e.target.closest('.mixer')) { mixerOpen = false; render(); }
+      if (pop && !e.target.closest('.mixer')) { pop = ''; render(); }
       return;
     }
     switch (el.dataset.act) {
@@ -311,7 +398,10 @@
       case 'resume': api.dispatch({ type: 'focus/resume' }); break;
       case 'skip': api.dispatch({ type: 'focus/skip' }); break;
       case 'sound': sounds({ on: !st().callSounds.on }); break;
-      case 'mixer': mixerOpen = !mixerOpen; render(); break;
+      case 'mixer': pop = pop === 'mixer' ? '' : 'mixer'; render(); break;
+      case 'scenes': pop = pop === 'scene' ? '' : 'scene'; render(); break;
+      case 'scene': api.dispatch({ type: 'settings/update', patch: { callScene: el.dataset.scene } }); break;
+      case 'wall': api.dispatch({ type: 'settings/update', patch: { callWall: el.dataset.wall } }); break;
       case 'wake': break;
       case 'cheer': cheer('', el.dataset.tile); break;
       case 'leave':
@@ -335,7 +425,7 @@
   root.addEventListener('input', (e) => { if ('vol' in e.target.dataset) Snd.setVolume(Number(e.target.value) / 100); });
   document.addEventListener('keydown', (e) => {
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
-    if (e.key === 'Escape' && mixerOpen) { mixerOpen = false; render(); }
+    if (e.key === 'Escape' && pop) { pop = ''; render(); }
     if ((e.key === 'm' || e.key === 'M') && !e.ctrlKey && !e.metaKey && !e.altKey) sounds({ on: !st().callSounds.on });
   });
 
@@ -360,6 +450,7 @@
     // Encouragement halfway, near the end, and every 5 minutes while you focus, from anyone in the call.
     const due = UI.focusCheerDue(state, mem);
     if (due) cheer(due, G.pick(crew.filter((p) => p.kind === 'pet').map((p) => p.id)));
+    else if (!talk && Date.now() >= nextChat) chat();
     // The others swap what they're studying now and then.
     const now = people();
     if (now.length !== crew.length || now.some((p, i) => crew[i].id !== p.id || crew[i].act !== p.act)) render();
