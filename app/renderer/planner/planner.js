@@ -235,13 +235,50 @@
       ${navBtn(['settings', 'Settings', 'gear'])}`;
   }
 
+  // ---------- cards fold down to just their title bar ----------
+  // The – on a card's title bar folds it; + opens it again. Remembered on this computer.
+  const MIN_KEY = 'shelldule-folded-cards';
+  let folded = new Set();
+  try { folded = new Set(JSON.parse(localStorage.getItem(MIN_KEY) || '[]').filter((k) => typeof k === 'string')); } catch (e) { /* none saved */ }
+  const saveFolded = () => { try { localStorage.setItem(MIN_KEY, JSON.stringify([...folded])); } catch (e) { /* fine */ } };
+  const ownText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  function foldButtons(root) {
+    root.querySelectorAll('.card.pad').forEach((card) => {
+      const bar = card.firstElementChild;
+      if (!bar || !(bar.tagName === 'H2' || bar.classList.contains('study-head'))) return;
+      const h = bar.tagName === 'H2' ? bar : bar.querySelector('h2');
+      const name = h ? ownText(h) : '';
+      if (!name) return;
+      const key = `${view.tab}:${name}`;
+      const min = folded.has(key);
+      card.classList.toggle('min', min);
+      bar.classList.add('has-min');
+      bar.insertAdjacentHTML('beforeend', `<button type="button" class="win-min" data-a="card-min" data-key="${esc(key)}" aria-expanded="${!min}" aria-label="${min ? 'Open' : 'Minimise'} ${esc(name)}" title="${min ? 'Open' : 'Minimise'}">${icon(min ? 'plus' : 'minus')}</button>`);
+    });
+  }
+
   function render() {
     UI.applyTheme(state);
     document.querySelector('.app').classList.toggle('collapsed', collapsed());
     UI.keepInputs(document.querySelector('.app'), () => {
       nav.innerHTML = navHTML();
       main.innerHTML = PAGES[view.tab]();
+      foldButtons(main);
     });
+    // The schedule box keeps its place when the page redraws; a new day opens near now or its first thing.
+    const sched = main.querySelector('.sched-scroll');
+    if (sched) {
+      const tl = sched.querySelector('.timeline');
+      const kept = view.schedScroll && view.schedScroll.day === sched.dataset.sched;
+      sched.scrollTop = kept ? view.schedScroll.top : Number(tl.dataset.opens) || 0;
+      view.schedScroll = { day: sched.dataset.sched, top: sched.scrollTop };
+    }
+    // A day picked in the month view: bring it into sight in its week, with a little flash.
+    if (view.flashDay) {
+      const day = main.querySelector(`[data-drop-day="${view.flashDay}"]`);
+      view.flashDay = null;
+      if (day) { day.scrollIntoView({ block: 'center' }); day.classList.add('flash'); }
+    }
     const slot = document.getElementById('yard-slot');
     if (slot) yard.mount(slot);
     // The mood pop-up opens upward when there's no room below it.
@@ -334,13 +371,9 @@
     const items = timed.map((e) => ({ e, s: P.toMinutes(e.start), en: P.toMinutes(e.end) }))
       .concat(plan.map(({ kind, x }) => { const m = P.toMinutes(x.time); return { kind, x, s: m, en: Math.min(1440, m + TODO_MIN) }; }))
       .sort((a, b) => a.s - b.s || b.en - a.en);
-    let from = 7;
-    let to = 22;
-    for (const it of items) {
-      from = Math.min(from, Math.floor(it.s / 60));
-      to = Math.max(to, Math.ceil(it.en / 60));
-    }
-    to = Math.min(24, to);
+    // The whole day, midnight to midnight. It sits in a box you scroll.
+    const from = 0;
+    const to = 24;
 
     // Side-by-side columns for things that overlap.
     let group = [];
@@ -393,7 +426,11 @@
       const m = d.getHours() * 60 + d.getMinutes();
       if (m >= from * 60 && m < to * 60) now = `<div class="nowline" style="top:${((m - from * 60) / 60) * HOUR_PX}px"></div>`;
     }
-    return `<div class="timeline" data-day="${dayKey}" data-from="${from}" data-to="${to}" style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
+    // Where the box first opens: an hour before now on today, else just before the day's first thing (or 8 AM).
+    const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+    const start = dayKey === today() ? nowMin - 60 : (items.length ? items[0].s : 8 * 60) - 30;
+    const opensAt = (Math.max(0, start) / 60) * HOUR_PX;
+    return `<div class="timeline" data-day="${dayKey}" data-from="${from}" data-to="${to}" data-opens="${Math.round(opensAt)}" style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
   }
 
   function pageToday() {
@@ -427,7 +464,7 @@
           <h2>${icon('clock')} Schedule</h2>
           <div class="allday" data-drop-due="${d}">${dueToday.map((x) => `<button data-a="edit-dl" data-id="${x.id}" draggable="true" data-drag="dl:${x.id}" title="Drag onto the schedule to set a time" style="--c:var(--danger)">Due: ${esc(x.title)}</button>`).join('')}${allDay.map((e) => `<button data-a="edit-event" data-id="${e.id}" data-date="${d}" ${colorStyle(UI.tagColor(state, e.tagId))}>${esc(e.title)}</button>`).join('')}</div>
           ${planned ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
-          ${timeline(d)}
+          <div class="sched-scroll" data-sched="${d}" tabindex="-1">${timeline(d)}</div>
         </section>
         <div class="stack">
           <section class="card pad" data-drop-list="${d}">
@@ -456,7 +493,17 @@
   }
 
   // ---------- Week ----------
+  // Week Ahead shows a week or a whole month; the choice is remembered on this computer.
+  const WEEK_VIEW_KEY = 'shelldule-week-view';
+  try { view.weekMode = localStorage.getItem(WEEK_VIEW_KEY) === 'month' ? 'month' : 'week'; } catch (e) { view.weekMode = 'week'; }
+  function setWeekMode(m) {
+    view.weekMode = m === 'month' ? 'month' : 'week';
+    try { localStorage.setItem(WEEK_VIEW_KEY, view.weekMode); } catch (e) { /* fine */ }
+  }
+  const weekSwitch = () => `<div class="seg" role="group" aria-label="Show a week or a month">${[['week', 'Week'], ['month', 'Month']].map(([m, l]) => `<button class="${view.weekMode === m ? 'on' : ''}" data-a="week-mode" data-mode="${m}" aria-pressed="${view.weekMode === m}">${l}</button>`).join('')}</div>`;
+
   function pageWeek() {
+    if (view.weekMode === 'month') return pageMonth();
     const t = today();
     const start = P.startOfWeek(view.day, st().weekStartsOn);
     const days = [0, 1, 2, 3, 4, 5, 6].map((i) => P.addDays(start, i));
@@ -493,6 +540,7 @@
     return `<div class="page-head">
         <div><h1>Week Ahead</h1><div class="sub">${esc(fmt(start, { weekday: false }))} to ${esc(fmt(days[6], { weekday: false, year: true }))}</div></div>
         <div class="grow"></div>
+        ${weekSwitch()}
         ${days.includes(t) ? '' : '<button class="btn" data-a="day-today">This week</button>'}
         <div class="seg-nav">
           <button class="icon-btn" data-a="week-prev" title="Previous week" aria-label="Previous week">${icon('left')}</button>
@@ -503,6 +551,57 @@
         <button class="btn" data-a="new-event" data-date="${days.includes(t) ? t : start}">${icon('calendar')} Add event</button>
       </div>
       <div class="week">${cards.join('')}</div>`;
+  }
+
+  // ---------- Month ----------
+  const MONTH_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // A colour for each mood, to tint the days in the month.
+  const MOOD_COLORS = { happy: '#ffd66e', excited: '#ffad6b', loved: '#ff9fbf', calm: '#9fe3c6', tired: '#c9b6f5', sad: '#9fc9f5', stressed: '#f59a8a', grumpy: '#b3adc9' };
+  const MONTH_SHOW = 3; // things shown in a day before "+N more"
+  const monthOf = (k) => `${k.slice(0, 7)}-01`;
+  function pageMonth() {
+    const t = today();
+    const first = monthOf(view.day);
+    const [y, m] = first.split('-').map(Number);
+    const last = `${first.slice(0, 8)}${P.pad(new Date(y, m, 0).getDate())}`;
+    const ws = st().weekStartsOn;
+    const cells = [];
+    for (let k = P.startOfWeek(first, ws); k <= last || cells.length % 7; k = P.addDays(k, 1)) cells.push(k);
+    const name = `${MONTH_LONG[m - 1]} ${y}`;
+    const thisMonth = monthOf(t) === first;
+    const cell = (k) => {
+      const evs = P.eventsOn(state.events, k);
+      const dls = state.deadlines.filter((x) => x.date === k && !x.done);
+      // Deadlines due any time first, then all-day events, then the rest by time.
+      const items = [
+        ...dls.map((x) => ({ at: x.time ? P.toMinutes(x.time) : -2, html: `<span class="mi dl">${icon('flag')}<span>${esc(x.title)}</span></span>` })),
+        ...evs.map((e) => ({ at: e.allDay ? -1 : P.toMinutes(e.start), html: `<span class="mi" ${colorStyle(UI.tagColor(state, e.tagId))}><span>${e.allDay ? '' : `<i>${esc(UI.time(state, e.start))}</i> `}${esc(e.title)}</span></span>` })),
+      ].sort((a, b) => a.at - b.at);
+      const more = items.length - MONTH_SHOW;
+      const moods = (state.moods[k] || []).filter((x) => MOOD_COLORS[x]);
+      const hol = holidayOn(k);
+      const cls = ['mday', monthOf(k) !== first && 'out', k === t && 'today', k < t && 'past', moods.length && 'mood'].filter(Boolean).join(' ');
+      const tint = moods.length ? ` style="--m1:${MOOD_COLORS[moods[0]]};--m2:${MOOD_COLORS[moods[1] || moods[0]]}"` : '';
+      const label = [fmt(k, { long: true }), k === t && 'today', hol, items.length && `${items.length} thing${items.length === 1 ? '' : 's'}`, moods.length && `felt ${moods.map((x) => G.MOODS[x].toLowerCase()).join(' and ')}`].filter(Boolean).join(', ');
+      return `<button class="${cls}" data-a="month-day" data-date="${k}"${tint} aria-label="${esc(label)}" title="Open this day in its week">
+        <span class="md-top"><b>${Number(k.slice(8))}</b>${hol ? `<span class="md-hol" title="${esc(hol)}">${icon('star')}</span>` : ''}${moods.length ? `<span class="md-moods">${moods.map((x) => `<img src="${UI.iconURL('mood', x, 2)}" alt="" title="${esc(G.MOODS[x])}">`).join('')}</span>` : ''}</span>
+        <span class="md-items">${items.slice(0, MONTH_SHOW).map((x) => x.html).join('')}${more > 0 ? `<span class="md-more">+${more}<span class="long"> more</span></span>` : ''}</span>
+      </button>`;
+    };
+    return `<div class="page-head">
+        <div><h1>Week Ahead</h1><div class="sub">${esc(name)} · click a day to open it in its week</div></div>
+        <div class="grow"></div>
+        ${weekSwitch()}
+        ${thisMonth ? '' : '<button class="btn" data-a="day-today">This month</button>'}
+        <div class="seg-nav">
+          <button class="icon-btn" data-a="month-prev" title="Previous month" aria-label="Previous month">${icon('left')}</button>
+          <span class="seg-label">${esc(name)}</span>
+          <button class="icon-btn" data-a="month-next" title="Next month" aria-label="Next month">${icon('right')}</button>
+        </div>
+        <button class="btn" data-a="new-event" data-date="${thisMonth ? t : first}">${icon('calendar')} Add event</button>
+      </div>
+      <div class="month-head" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<span>${P.DAY_SHORT[(ws + i) % 7]}</span>`).join('')}</div>
+      <div class="month">${cells.map(cell).join('')}</div>`;
   }
 
   /** Under a day's list: a short note about the day. Click it to write or edit. */
@@ -1945,6 +2044,10 @@
       case 'day-next': view.day = P.addDays(view.day, 1); render(); break;
       case 'day-today': view.day = today(); render(); break;
       case 'week-prev': view.day = P.addDays(view.day, -7); render(); break;
+      case 'week-mode': setWeekMode(el.dataset.mode); render(); break;
+      case 'month-prev': view.day = monthOf(P.addDays(monthOf(view.day), -1)); render(); break;
+      case 'month-next': view.day = monthOf(P.addDays(monthOf(view.day), 40)); render(); break;
+      case 'month-day': view.day = el.dataset.date; view.flashDay = el.dataset.date; setWeekMode('week'); render(); break;
       case 'week-next': view.day = P.addDays(view.day, 7); render(); break;
       case 'open-day': view.day = el.dataset.date; goTab('today'); break;
       case 'new-event': openItem('event', null, { date: el.dataset.date }); break;
@@ -2033,6 +2136,13 @@
       }
       case 'theme': act({ type: 'settings/update', patch: { theme: el.dataset.th } }); break;
       case 'mode': act({ type: 'settings/update', patch: { mode: el.dataset.mode } }); break;
+      case 'card-min': {
+        const k = el.dataset.key;
+        if (folded.has(k)) folded.delete(k); else folded.add(k);
+        saveFolded();
+        render();
+        break;
+      }
       case 'toggle-side': act({ type: 'settings/update', patch: { sidebarCollapsed: !st().sidebarCollapsed } }); break;
       case 'set-tab': view.setTab = el.dataset.tab; render(); window.scrollTo(0, 0); break;
       case 'help': view.help = !view.help; render(); break;
@@ -2452,7 +2562,16 @@
   document.addEventListener('dragover', (e) => {
     e.preventDefault();
     if (!e.dataTransfer) return;
-    if (drag) { const z = dropAt(e); dropHint(z); e.dataTransfer.dropEffect = z ? 'move' : 'none'; return; }
+    if (drag) {
+      // Near the top or bottom of the schedule box, it scrolls so you can reach any hour.
+      const box = e.target.closest && e.target.closest('.sched-scroll');
+      if (box) {
+        const r = box.getBoundingClientRect();
+        if (e.clientY < r.top + 36) box.scrollTop -= 14;
+        else if (e.clientY > r.bottom - 36) box.scrollTop += 14;
+      }
+      const z = dropAt(e); dropHint(z); e.dataTransfer.dropEffect = z ? 'move' : 'none'; return;
+    }
     e.dataTransfer.dropEffect = hasFiles(e) ? 'copy' : 'none';
   });
   document.addEventListener('drop', (e) => {
@@ -2464,6 +2583,11 @@
     if (!files.length) return;
     files.slice(0, 5).forEach((f) => importFile(f));
   });
+  // Remember where the schedule box is scrolled to, so a redraw doesn't jump it.
+  document.addEventListener('scroll', (e) => {
+    const box = e.target;
+    if (box && box.classList && box.classList.contains('sched-scroll')) view.schedScroll = { day: box.dataset.sched, top: box.scrollTop };
+  }, true);
   let lastNarrow = narrow();
   window.addEventListener('resize', () => { if (narrow() !== lastNarrow) { lastNarrow = narrow(); render(); } });
 

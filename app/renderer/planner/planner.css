@@ -100,7 +100,20 @@ html[data-mode='dark'] .card.pad > h2:first-child, html[data-mode='dark'] .card.
   background-size: 8px 8px, 8px 8px, 8px 8px, 12px 12px, 12px 12px, 12px 12px;
   background-position: 2px 2px, 18px 2px, 34px 2px, 0 0, 16px 0, 32px 0;
 }
-.card.pad > h2:first-child:has(.btn)::after { display: none; }
+.card.pad > h2:first-child:has(.btn)::after, .card.pad > .has-min::after { display: none; }
+/* The – button on a title bar folds the card down to just the bar; + opens it again. */
+.win-min {
+  flex: none; margin-left: auto; width: 22px; height: 22px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 2px solid var(--edge); background: var(--card); color: var(--ink); box-shadow: inset -2px -2px 0 color-mix(in srgb, var(--edge) 15%, transparent);
+}
+.card.pad .has-min > .win-min svg { width: 13px; height: 13px; stroke-width: 3; color: var(--ink); }
+.win-min:hover { background: var(--soft); }
+.has-min > .btn ~ .win-min, .has-min > .switch ~ .win-min { margin-left: 8px; }
+.study-head.has-min { justify-content: flex-start; }
+.study-head.has-min > .switch { margin-left: auto; }
+.card.min > :not(:first-child) { display: none !important; }
+.card.pad.min { padding-bottom: 0; }
+.card.pad.min > h2:first-child, .card.pad.min > .study-head:first-child { margin-bottom: 0; border-bottom: 0; }
 .count { background: var(--soft); color: var(--accent-ink); padding: 0 8px; font-size: 12px; line-height: 20px; min-width: 22px; text-align: center; }
 .empty { color: var(--muted); font-size: 13px; padding: 6px 2px; }
 .flag { color: var(--danger); font-weight: 800; }
@@ -137,6 +150,9 @@ html[data-mode='dark'] .card.pad > h2:first-child, html[data-mode='dark'] .card.
 .allday { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
 .allday button { border: 0; padding: 3px 10px; font-weight: 600; font-size: 12px; background: color-mix(in srgb, var(--c, var(--accent)) 30%, var(--card)); color: var(--ink); }
 .timeline { position: relative; margin-left: 50px; border-left: 2px solid var(--line); }
+/* The schedule shows all 24 hours in a box you scroll. */
+.sched-scroll { max-height: max(300px, min(620px, calc(100vh - 290px))); overflow-y: auto; overflow-x: hidden; padding: 10px 6px 10px 6px; margin: 0 -6px;
+  border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); scrollbar-width: thin; outline: none; }
 .hour { height: 46px; border-top: 1px dashed var(--line); position: relative; cursor: copy; }
 .hour:hover { background: var(--card-2); }
 .hour .lbl { position: absolute; left: -54px; top: -9px; width: 44px; text-align: right; font-size: 11px; color: var(--muted); font-weight: 700; pointer-events: none; }
@@ -1009,3 +1025,51 @@ html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
 .ach-pips i, .nowline::before { border-radius: 50%; }
 /* Events and notes have a coloured stripe on the left: a smaller curve there keeps the stripe neat. */
 .wk-ev, .wk-dl, .wk-note, .event, .steps { border-top-left-radius: var(--r-sm); border-bottom-left-radius: var(--r-sm); }
+
+/* ---------- Week Ahead: the month ---------- */
+.month-head, .month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.month-head { margin-bottom: 6px; }
+.month-head span { text-align: center; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+.mday {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 108px; padding: 6px; overflow: hidden; cursor: pointer;
+  text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--edge); box-shadow: var(--bevel);
+}
+.mday:hover { border-color: var(--accent); }
+.mday:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.mday.out { opacity: .5; }
+.mday.past .md-items { opacity: .8; }
+.mday.today { border-color: var(--accent); box-shadow: 0 3px 0 var(--accent-2); }
+/* How you felt: the day is tinted with its mood's colour (two moods share it). */
+.mday.mood { background: linear-gradient(135deg, color-mix(in srgb, var(--m1) 38%, var(--card)) 50%, color-mix(in srgb, var(--m2) 38%, var(--card)) 50%); }
+.md-top { display: flex; align-items: center; gap: 4px; min-height: 22px; }
+.md-top b { min-width: 22px; height: 22px; display: grid; place-items: center; font-family: var(--round); font-size: 13px; border-radius: 50%; }
+.mday.today .md-top b { background: var(--accent); color: var(--on-accent); }
+.md-hol { display: inline-flex; color: var(--warn); }
+.md-hol svg { width: 13px; height: 13px; }
+.md-moods { display: inline-flex; margin-left: auto; }
+.md-moods img { width: 20px; image-rendering: pixelated; }
+.md-items { display: grid; gap: 3px; min-width: 0; }
+.mi { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 1px 4px; font-size: 11px; line-height: 1.35;
+  background: color-mix(in srgb, var(--c, var(--accent)) 22%, var(--card)); border-left: 3px solid var(--c, var(--accent)); }
+.mi > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi i { font-style: normal; font-weight: 700; color: var(--ink-2); }
+.mi.dl { background: var(--danger-soft); border-left-color: var(--danger); }
+.mi.dl svg { width: 10px; height: 10px; flex: none; color: var(--danger); }
+.md-more { font-size: 11px; font-weight: 700; color: var(--ink-2); padding-left: 2px; }
+/* A day picked in the month: a short flash when it opens in its week. */
+.day.flash { animation: day-flash 1.2s ease-out; }
+@keyframes day-flash { 0%, 40% { outline: 3px solid var(--accent); outline-offset: 2px; } 100% { outline: 3px solid transparent; outline-offset: 2px; } }
+@media (prefers-reduced-motion: reduce) { .day.flash { animation: none; } }
+/* Phone width: each day shows coloured dots instead of names. */
+@media (max-width: 640px) {
+  .month, .month-head { gap: 3px; }
+  .mday { min-height: 62px; padding: 4px 3px; gap: 3px; }
+  .md-top b { min-width: 18px; height: 18px; font-size: 11px; }
+  .md-moods, .md-hol { display: none; } /* the tint still shows the mood */
+  .md-items { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
+  .mi { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--c, var(--accent)); }
+  .mi.dl { background: var(--danger); }
+  .mi > *, .mi > svg { display: none; }
+  .md-more { font-size: 10px; padding: 0; }
+  .md-more .long { display: none; }
+}
