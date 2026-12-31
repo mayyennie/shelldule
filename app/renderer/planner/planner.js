@@ -1749,17 +1749,24 @@
   }
 
   // ---------- weekly recap ----------
-  const lastWeek = () => P.addDays(P.startOfWeek(today(), st().weekStartsOn), -7);
+  // The week whose recap is ready: this week on a Sunday (if your week starts on Monday), otherwise last week.
+  const recapWeek = () => P.recapWeek(today(), st().weekStartsOn);
+  const recapSeen = (k) => st().recapSeen >= k;
   function mins(m) {
     if (m < 60) return `${m}<small> min</small>`;
     return `${Math.floor(m / 60)}<small> h</small>${m % 60 ? ` ${m % 60}<small> min</small>` : ''}`;
   }
   /** How a week went, with your companion cheering. Arrows step back through older weeks. */
   function openRecap(start) {
-    const thisWeek = P.startOfWeek(today(), st().weekStartsOn);
-    start = start && start < thisWeek ? P.startOfWeek(start, st().weekStartsOn) : lastWeek();
+    const ready = recapWeek();
+    start = start && start <= ready ? P.startOfWeek(start, st().weekStartsOn) : ready;
     view.recapStart = start;
-    if (start === lastWeek() && st().recapSeen !== start) act({ type: 'settings/update', patch: { recapSeen: start } });
+    // Your first look at a week's recap comes with confetti.
+    const party = start === ready && !recapSeen(start) && view.recapParty !== start;
+    if (party) {
+      view.recapParty = start;
+      act({ type: 'settings/update', patch: { recapSeen: start } });
+    }
     const r = A.weekRecap(state, start);
     const score = r.todos + r.deadlines * 2 + r.habits + Math.floor(r.focus / 25);
     const line = G.pick(G.LINES[score >= 25 ? 'recapBusy' : score >= 5 ? 'recapGood' : 'recapQuiet'], st().userName);
@@ -1769,8 +1776,8 @@
     openModal(`<div class="recap">
         <div class="recap-head">
           <button type="button" class="icon-btn" data-a="recap-prev" title="Week before" aria-label="Week before">${icon('left')}</button>
-          <div class="recap-title"><h2>${start === lastWeek() ? 'Your week' : 'Week of ' + esc(fmt(start, { weekday: false }))}</h2><span class="sub">${esc(fmt(start, { weekday: false }))} to ${esc(fmt(r.end, { weekday: false }))}</span></div>
-          <button type="button" class="icon-btn" data-a="recap-next" title="Week after" aria-label="Week after" ${P.addDays(start, 7) >= thisWeek ? 'disabled' : ''}>${icon('right')}</button>
+          <div class="recap-title"><h2>${start === ready ? 'Your week' : 'Week of ' + esc(fmt(start, { weekday: false }))}</h2><span class="sub">${esc(fmt(start, { weekday: false }))} to ${esc(fmt(r.end, { weekday: false }))}</span></div>
+          <button type="button" class="icon-btn" data-a="recap-next" title="Week after" aria-label="Week after" ${P.addDays(start, 7) > ready ? 'disabled' : ''}>${icon('right')}</button>
         </div>
         <div class="recap-pet"><img src="${UI.petURL(state, 3, { eyes: 'happy' })}" alt=""><p class="recap-say">${esc(line)}</p></div>
         <div class="tiles recap-tiles">${tile(r.todos, 'To-dos done')}${tile(r.deadlines, 'Deadlines done')}${tile(mins(r.focus), 'Focus time')}${tile(r.habits, 'Habit ticks')}</div>
@@ -1784,14 +1791,73 @@
     const box = modalRoot.querySelector('.modal');
     box.tabIndex = -1;
     box.focus();
+    if (party) confetti(box);
   }
-  /** At the start of a week, Home offers last week's recap (until you've seen it or hidden it). */
+  /**
+   * When you open Shelldule once a week is over (on Sunday, or the next time you come if you missed it),
+   * its recap pops up by itself. Only the latest week, only once, and only if there's something in it.
+   */
+  function popRecap() {
+    if (modal || !st().onboarded || view.tab === 'welcome' || document.hidden) return;
+    const k = recapWeek();
+    if (recapSeen(k) || view.recapParty === k || !A.weekRecap(state, k).active) return;
+    openRecap();
+  }
+  // Party pieces in the desktop pet's confetti colours.
+  const CONFETTI = ['#ff8fab', '#ffd76e', '#8fd3c4', '#9fc6ff', '#c3b2ff', '#ffb38a'];
+  /** Pixel confetti bursting out of the top of a box, then fluttering down. None if the computer asks for less motion. */
+  function confetti(from) {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cv = document.createElement('canvas');
+    cv.className = 'confetti';
+    cv.setAttribute('aria-hidden', 'true');
+    const w = innerWidth;
+    const h = innerHeight;
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    document.body.appendChild(cv);
+    const ctx = cv.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const r = from.getBoundingClientRect();
+    // Speeds in pixels a millisecond.
+    const bits = Array.from({ length: 80 }, (_, i) => ({
+      x: r.left + 20 + Math.random() * Math.max(0, r.width - 40), y: r.top + Math.random() * 30,
+      vx: (Math.random() - 0.5) * 0.6, vy: -0.3 - Math.random() * 0.5,
+      size: 5 + (i % 3) * 2, color: CONFETTI[i % CONFETTI.length], turn: Math.random() * 6, life: 2200 + Math.random() * 1000,
+    }));
+    const t0 = performance.now();
+    let last = t0;
+    function step(now) {
+      const dt = Math.min(40, now - last);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+      let left = 0;
+      for (const b of bits) {
+        const age = now - t0;
+        if (age > b.life) continue;
+        left++;
+        b.vy = Math.min(0.22, b.vy + 0.0011 * dt); // falls, then flutters down slowly
+        b.vx *= 0.985;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        ctx.globalAlpha = Math.min(1, (b.life - age) / 500);
+        ctx.fillStyle = b.color;
+        const flip = Math.abs(Math.cos(age / 140 + b.turn)); // turning over: a square, then a thin strip
+        ctx.fillRect(Math.round(b.x), Math.round(b.y), b.size, Math.max(2, Math.round(b.size * flip)));
+      }
+      if (left) requestAnimationFrame(step);
+      else cv.remove();
+    }
+    requestAnimationFrame(step);
+  }
+  /** When a week is over, Home offers its recap (until you've seen it or hidden it). */
   function recapBanner() {
-    const last = lastWeek();
-    if (st().recapSeen === last || P.daysBetween(P.addDays(last, 7), today()) > 2 || !A.weekRecap(state, last).active) return '';
+    const last = recapWeek();
+    if (recapSeen(last) || P.daysBetween(P.addDays(last, 7), today()) > 2 || !A.weekRecap(state, last).active) return '';
     return `<div class="card recap-banner">
         <img class="recap-banner-pet" src="${UI.petURL(state, 2, { eyes: 'happy' })}" alt="">
-        <span class="recap-banner-t"><b>Your weekly recap is ready!</b><span class="sub">See how last week went with ${esc(petName())}.</span></span>
+        <span class="recap-banner-t"><b>Your weekly recap is ready!</b><span class="sub">See how your week went with ${esc(petName())}.</span></span>
         <button type="button" class="btn small primary" data-a="recap-open">See it</button>
         <button type="button" class="icon-btn" data-a="recap-dismiss" title="Not now" aria-label="Hide the weekly recap">${icon('x')}</button>
       </div>`;
@@ -2119,7 +2185,7 @@
       case 'recap-open': openRecap(el.dataset.start || null); break;
       case 'recap-prev': openRecap(P.addDays(view.recapStart, -7)); break;
       case 'recap-next': openRecap(P.addDays(view.recapStart, 7)); break;
-      case 'recap-dismiss': act({ type: 'settings/update', patch: { recapSeen: lastWeek() } }); break;
+      case 'recap-dismiss': act({ type: 'settings/update', patch: { recapSeen: recapWeek() } }); break;
       case 'prize-open': case 'prize-next': openPrize(el.dataset.id); break;
       case 'prize-pick':
         if (el.disabled) break;
@@ -2648,6 +2714,11 @@
   });
   api.onCommand((c) => { if (c && c.name === 'tab') { closeModal(); goTab(c.tab); } });
   window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t && t !== view.tab) goTab(t); });
+  // The weekly recap pops up when you open Shelldule: a moment after it starts, and when you come back to it
+  // (closing the planner only hides it, so it may have been open since before the week ended).
+  setTimeout(popRecap, 1800);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) popRecap(); });
+  window.addEventListener('focus', () => popRecap());
 
   // Keep the focus clock ticking, and refresh countdowns every minute (unless someone is typing).
   setInterval(() => {

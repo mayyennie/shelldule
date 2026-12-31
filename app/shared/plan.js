@@ -45,6 +45,14 @@
     const diff = (weekday(key) - weekStartsOn + 7) % 7;
     return addDays(key, -diff);
   }
+  /**
+   * The week whose recap is ready (its first day): the latest week that's over by Sunday, or today if it's Sunday.
+   * With weeks from Monday, that's this week on a Sunday and last week on any other day.
+   */
+  function recapWeek(key, weekStartsOn = 1) {
+    const sunday = addDays(key, -weekday(key));
+    return addDays(startOfWeek(addDays(sunday, 1), weekStartsOn), -7);
+  }
   function toMinutes(t) {
     if (!t) return null;
     const [h, m] = t.split(':').map(Number);
@@ -528,7 +536,7 @@
 
   return {
     DAY_SHORT, DAY_LONG, MONTH_SHORT, HOLIDAY_REGIONS, holidayUrl, guessRegion, parseHolidays,
-    pad, dateKey, parseKey, isKey, isTime, addDays, daysBetween, weekday, startOfWeek,
+    pad, dateKey, parseKey, isKey, isTime, addDays, daysBetween, weekday, startOfWeek, recapWeek,
     toMinutes, fromMinutes, atTime, nowTime, formatTime, formatDate, relativeDay, countdown,
     occursOn, eventsOn, describeRepeat,
     parseQuickAdd, parseICS, icsName, isExam,

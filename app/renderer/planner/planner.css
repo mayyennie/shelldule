@@ -1006,6 +1006,8 @@ html[data-mode='dark'] .gt-art { background: linear-gradient(to bottom, #1d1a3f 
 .recap-banner .btn { flex: none; }
 html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
 @media (max-width: 480px) { .recap-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The weekly recap's confetti: over everything, never in the way of a click. */
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }
 
 /* ---------- Soft corners ----------
    The big pieces stay square: cards, windows, the sidebar and the yard frame.

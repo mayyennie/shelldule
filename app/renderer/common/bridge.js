@@ -49,13 +49,13 @@
       if (name === 'openPlanner') { location.href = '../planner/planner.html#' + ((payload && payload.tab) || ''); return null; }
       if (name === 'petGetPos') return [0, 0];
       if (name === 'appInfo') return { version: 'web', packaged: false, platform: 'web', hotkey: 'Ctrl + Shift + Space' };
-      if (name === 'openGame') { location.href = `../games/${payload && ['blaster', 'memory'].includes(payload.game) ? payload.game : 'football'}.html?v=646af04`; return null; }
+      if (name === 'openGame') { location.href = `../games/${payload && ['blaster', 'memory'].includes(payload.game) ? payload.game : 'football'}.html?v=ac0e73f`; return null; }
       // Back to where you came from, or to Play Corner if the game was opened straight from a link.
       if (name === 'closeGame') { if (history.length > 1) history.back(); else location.href = '../planner/planner.html#games'; return null; }
       if (name === 'addFeed' || name === 'syncFeeds') return { error: 'Calendar links only work in the Windows app. Here, you can drop an .ics file instead.' };
       if (name === 'openLink') { window.open(payload.url, '_blank', 'noopener'); return null; }
       // In the preview, the floating timer opens as a small browser pop-up.
-      if (name === 'popTimer') { window.open('../timer/timer.html?v=646af04', 'shelldule-timer', 'popup=yes,width=268,height=190'); return null; }
+      if (name === 'popTimer') { window.open('../timer/timer.html?v=ac0e73f', 'shelldule-timer', 'popup=yes,width=268,height=190'); return null; }
       if (name === 'hideTimer') { if (window.name === 'shelldule-timer') window.close(); return null; }
       if (name === 'timerResize') { if (window.name === 'shelldule-timer') window.resizeTo(payload.width + window.outerWidth - window.innerWidth, payload.height + window.outerHeight - window.innerHeight); return null; }
       return null;
