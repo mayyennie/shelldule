@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>Snack Blaster</title>
-  <link rel="stylesheet" href="../common/theme.css?v=a07d54d">
-  <link rel="stylesheet" href="football.css?v=a07d54d">
-  <link rel="stylesheet" href="blaster.css?v=a07d54d">
+  <link rel="stylesheet" href="../common/theme.css?v=4ef1ba2">
+  <link rel="stylesheet" href="football.css?v=4ef1ba2">
+  <link rel="stylesheet" href="blaster.css?v=4ef1ba2">
 </head>
 <body class="paws">
-  <button type="button" class="exit" data-act="close" title="Leave the game" aria-label="Leave the game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <div class="game">
     <header class="score">
       <div class="side"><b>Wave</b><span class="wave" id="wave">1 / 5</span></div>
       <div class="big" id="score" aria-live="polite" title="Gloomies cheered up">0</div>
       <div class="side right"><b id="pet-name">Buddy</b><div class="hearts" id="hearts" aria-label="Hearts left"></div></div>
+      <button type="button" class="exit" data-act="close" title="Leave the game"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="M15 16l4-4-4-4M19 12H10"/></svg><span>Exit</span></button>
     </header>
     <div class="field">
       <canvas id="pitch" width="200" height="120" aria-label="The yard, with grumpy gloomies floating in"></canvas>
@@ -28,12 +28,12 @@
       <button type="button" class="meter" id="team" disabled aria-label="Team Blast meter"><span class="fill" id="team-fill"></span><span class="label">Team Blast</span></button>
     </footer>
   </div>
-  <script src="../../shared/plan.js?v=a07d54d"></script>
-  <script src="../../shared/game.js?v=a07d54d"></script>
-  <script src="../../shared/sprites.js?v=a07d54d"></script>
-  <script src="../../shared/actions.js?v=a07d54d"></script>
-  <script src="../common/bridge.js?v=a07d54d"></script>
-  <script src="../common/ui.js?v=a07d54d"></script>
-  <script src="blaster.js?v=a07d54d"></script>
+  <script src="../../shared/plan.js?v=4ef1ba2"></script>
+  <script src="../../shared/game.js?v=4ef1ba2"></script>
+  <script src="../../shared/sprites.js?v=4ef1ba2"></script>
+  <script src="../../shared/actions.js?v=4ef1ba2"></script>
+  <script src="../common/bridge.js?v=4ef1ba2"></script>
+  <script src="../common/ui.js?v=4ef1ba2"></script>
+  <script src="blaster.js?v=4ef1ba2"></script>
 </body>
 </html>

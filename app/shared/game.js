@@ -492,8 +492,10 @@
     blasterWin: ['We did it! The yard is all sunshine!', 'Team work! Every gloomy is smiling now!', 'Snack heroes! High five!', 'Snack heroes, {name}! High five!'],
     blasterLose: ['Phew, so many gloomies! Again?', 'Good try! We cheered up loads of them!', "They got grumpy-sneaky! Let's try again!", 'Good try, {name}! Again?'],
     footballLose: ['I won! Hehe, rematch?', 'Good game! You almost had me!', 'GG! Practice makes perfect!', 'Good game, {name}! Rematch?'],
-    memoryWin: ['You found the most pairs! Great memory!', 'Wow, you remembered so many!', 'You win! Your memory is amazing!', 'Great memory, {name}!'],
-    memoryLose: ['I found the most pairs! Hehe, again?', 'Good game! My memory was extra good today!', 'So close! Rematch?', 'Good game, {name}! Again?'],
+    memoryWin: ['You cleared your board first! Great memory!', 'So quick! You win!', 'You win! Your memory is amazing!', 'Great memory, {name}!'],
+    memoryLose: ['I finished first! Hehe, again?', 'Good race! My memory was extra good today!', 'So close! Rematch?', 'Good race, {name}! Again?'],
+    memoryTeamWin: ['We did it together! Great teamwork!', 'High paw, {name}! What a team!', 'Board cleared! We make a great team!'],
+    memoryTeamLose: ["Time's up! So close. Again?", 'Almost, {name}! One more try?', "Out of time! We'll get it next time!"],
     memoryDraw: ['A draw! We remembered the same!', 'Even-steven! One more?', 'A draw, {name}! Great minds!'],
     footballDraw: ['A draw! We\'re both champions!', 'So close! Again?', 'A draw, {name}! We\'re both champions!'],
     // Meal check-ins: asked once around each meal time.

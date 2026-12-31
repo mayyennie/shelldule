@@ -1,6 +1,6 @@
 /* Snack Blaster: shares the layout from football.css; these are its own bits. */
 .game { width: 800px; }
-@media (max-width: 900px) { .score { padding-right: 40px; } }
+.score .exit { margin-top: -11px; } /* near the top, a little above your pet's name */
 .field { width: 800px; aspect-ratio: 5 / 3; }
 #pitch { cursor: crosshair; touch-action: none; }
 .wave { font-family: var(--round); font-size: 15px; font-weight: 800; color: var(--accent-ink); }
