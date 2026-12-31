@@ -3,7 +3,7 @@
   --ink: #6a4c55; --ink-2: #9b7f88; --muted: #c4abb2;
   --line: #f8e3e3; --line-2: #f1d0d3;
   --accent: #ffb0c6; --accent-ink: #c2577c; --on-accent: #6b2240; --soft: #ffeef3;
-  /* Pixel look, matching the app: square corners, solid edges, hard shadows */
+  /* Pixel look, matching the app: square cards, soft round buttons, solid edges, hard shadows */
   --edge: color-mix(in srgb, var(--ink) 70%, var(--accent));
   --bevel: inset 2px 2px 0 rgba(255, 255, 255, .55), inset -2px -2px 0 rgba(106, 76, 85, .12);
   --font: ui-rounded, 'SF Pro Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -24,8 +24,10 @@ p { margin: 0 0 1em; }
 .btn {
   display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 700;
   background: var(--accent); color: var(--on-accent); border: 2px solid var(--edge);
-  box-shadow: var(--bevel), 4px 4px 0 var(--edge); transition: transform .1s, box-shadow .1s;
+  box-shadow: var(--bevel), 4px 4px 0 var(--edge); transition: transform .1s, box-shadow .1s; border-radius: 12px;
 }
+.btn.plain { background: var(--card); color: var(--ink); }
+.btn.plain:hover { background: var(--soft); }
 .btn:hover { transform: translate(-1px, -1px); box-shadow: var(--bevel), 5px 5px 0 var(--edge); }
 .btn:active { transform: translate(3px, 3px); box-shadow: var(--bevel), 1px 1px 0 var(--edge); }
 .btn:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 3px; }
@@ -56,7 +58,12 @@ main > section { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center; padding: 56px 0 24px; }
 .eyebrow { display: inline-block; font-size: 14px; font-weight: 700; color: var(--accent-ink); background: var(--soft); border: 2px solid var(--edge); padding: 3px 12px; }
 .lead { font-size: 19px; color: var(--ink-2); }
-.cta { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-top: 28px; }
+.cta { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 28px; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.cta-row.center { justify-content: center; }
+.cta .cta-row { display: grid; grid-template-columns: minmax(0, max-content); } /* stacked, same width */
+.cta-row .btn { justify-content: center; }
+.center { text-align: center; }
 
 /* The welcome stage */
 .stage {
@@ -162,6 +169,15 @@ main > section { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .faq p { color: var(--ink-2); }
 
 /* Closing */
+/* In your browser: what works and what needs the Windows app */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 900px; margin: 0 auto; }
+.compare ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.compare li { position: relative; padding-left: 30px; color: var(--ink-2); font-size: 15.5px; }
+.compare li::before { position: absolute; left: 0; top: 1px; width: 20px; height: 20px; display: grid; place-items: center; font-size: 12px; font-weight: 800; border: 2px solid var(--edge); border-radius: 50%; }
+.ticks li::before { content: '✓'; background: #d9f2df; color: #3f7a4f; }
+.crosses li::before { content: '–'; background: var(--line); color: var(--ink-2); }
+.compare-note { max-width: 900px; margin: 18px auto 24px; text-align: center; font-size: 15px; color: var(--ink-2); }
+
 .last { text-align: center; padding-bottom: 72px; }
 .last .section-lead { margin-bottom: 24px; }
 .last-pet { width: 120px; image-rendering: pixelated; display: block; margin: 0 auto 8px; }
@@ -178,7 +194,9 @@ footer p { margin: 0 0 4px; }
 @media (max-width: 600px) {
   .nav nav { display: none; }
   .nav .btn { margin-left: auto; }
-  .grid, .steps, .you-grid { grid-template-columns: 1fr; }
+  .grid, .steps, .you-grid, .compare { grid-template-columns: 1fr; }
+  .cta-row { flex-direction: column; align-items: stretch; }
+  .cta .cta-row { grid-template-columns: 1fr; }
   .pets { grid-template-columns: 1fr 1fr; }
   .bubble { font-size: 12px; }
   .skin-row img { width: 44px; }

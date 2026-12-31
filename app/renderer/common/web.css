@@ -1,0 +1,53 @@
+/* Browser version only (added by scripts/build-web.js): the note about what's missing, and a little help for phones. */
+.web-note { position: relative; z-index: 5; background: var(--soft); border-bottom: 2px solid var(--edge); color: var(--ink); font-size: 13px; }
+.web-note-full { display: flex; align-items: flex-start; gap: 12px 20px; padding: 12px 20px 14px; max-width: 1320px; flex-wrap: wrap; }
+.web-note-text { flex: 1 1 420px; min-width: 0; }
+.web-note-text b { font-family: var(--round); font-size: 14px; }
+.web-note-text p { margin: 4px 0 0; color: var(--ink-2); }
+.web-note-text .web-note-lead { font-weight: 800; color: var(--ink); margin-top: 8px; }
+.web-note-text ul { margin: 2px 0 0; padding-left: 18px; color: var(--ink-2); }
+.web-note-btns { display: flex; gap: 8px; flex-wrap: wrap; align-self: center; }
+.web-note-btns a.btn { text-decoration: none; }
+.web-note-small {
+  display: none; width: 100%; align-items: center; gap: 10px; padding: 6px 20px; border: 0; background: none;
+  color: var(--ink-2); font: inherit; font-size: 12px; text-align: left; cursor: pointer;
+}
+.web-note-small b { color: var(--accent-ink); white-space: nowrap; }
+.web-note-small span { text-decoration: underline; text-underline-offset: 2px; }
+.web-note.small .web-note-full { display: none; }
+.web-note.small .web-note-small { display: flex; }
+html[data-mode='dark'] .web-note { background: var(--card-2); }
+.side .hint { display: none; } /* the Quick add shortcut works in the Windows app only */
+
+/* Windows-app-only things: greyed out, can't be clicked, and a bubble on hover. */
+.web-locked { cursor: not-allowed; }
+.web-locked > :not(.web-sr) { opacity: .45; filter: grayscale(.6); pointer-events: none; }
+.web-wrap { display: inline-flex; }
+.web-wrap > button { opacity: .45; filter: grayscale(.6); pointer-events: none; }
+.web-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.web-tip {
+  position: fixed; z-index: 100; left: 0; top: 0; max-width: min(300px, calc(100vw - 16px)); width: max-content; padding: 7px 12px;
+  background: var(--card); color: var(--ink); border: 2px solid var(--ink-2); box-shadow: 0 3px 0 var(--line-2);
+  font-family: var(--round); font-weight: 700; font-size: 13px; line-height: 1.3; text-align: center;
+  pointer-events: none; opacity: 0; transition: opacity .12s;
+}
+.web-tip.on { opacity: 1; }
+.web-tip::after {
+  content: ''; position: absolute; left: var(--tail, 50%); bottom: -7px; width: 10px; height: 10px; margin-left: -5px; background: var(--card);
+  border-right: 2px solid var(--ink-2); border-bottom: 2px solid var(--ink-2); transform: rotate(45deg);
+}
+.web-tip.below::after { bottom: auto; top: -7px; transform: rotate(-135deg); }
+html[data-mode='dark'] .web-tip { border-color: var(--accent); box-shadow: var(--glow); }
+html[data-mode='dark'] .web-tip::after { border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .web-tip { transition: none; } }
+.side .quick { margin-bottom: 14px; }
+
+/* Phones: a slimmer folded sidebar leaves more room for your plans. */
+@media (max-width: 520px) {
+  .app.collapsed { grid-template-columns: 60px minmax(0, 1fr); }
+  .app.collapsed .side { padding: 12px 6px 14px; }
+  .app.collapsed .side .nav, .app.collapsed .side .quick { width: 44px; }
+  main { padding: 16px 12px 60px; }
+  .web-note-full { padding: 10px 14px 12px; }
+  .web-note-small { padding: 6px 14px; }
+}

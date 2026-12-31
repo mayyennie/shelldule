@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Shelldule: a tiny pixel friend for your day</title>
-  <meta name="description" content="Choose a pixel pet, give it a name, and it moves onto your desktop. It greets you by name, remembers your plans, cheers you through study sessions and grows with you. Free for Windows.">
+  <meta name="description" content="Choose a pixel pet, give it a name, and it moves onto your desktop. It greets you by name, remembers your plans, cheers you through study sessions and grows with you. Free for Windows, or use it in your browser.">
   <meta property="og:title" content="Shelldule: a tiny pixel friend for your day">
   <meta property="og:description" content="A pixel pet that knows your name, remembers your plans and cheers you on. Free for Windows.">
   <meta property="og:image" content="img/shot-home.png">
@@ -17,6 +17,7 @@
     <nav>
       <a href="#features">Features</a>
       <a href="#friends">Companions</a>
+      <a href="#browser">In your browser</a>
       <a href="#install">Install</a>
       <a href="#faq">FAQ</a>
     </nav>
@@ -29,13 +30,19 @@
       <div class="hero-text">
         <p class="eyebrow">Free for Windows</p>
         <h1>A tiny friend who helps you through your day</h1>
-        <p class="lead">Shelldule is a cosy desktop planner made just for you. Your pet lives on your screen, keeps your plans, cheers you on and reminds you to drink water.</p>
+        <p class="lead">Shelldule is a cosy desktop planner made just for you. Your pet lives on your screen, keeps your plans, cheers you on, and checks that you've had some water and something to eat.</p>
         <div class="cta">
-          <a class="btn big" href="https://github.com/mayyennie/shelldule/releases/latest/download/Shelldule-Setup.exe">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-            Download for Windows
-          </a>
-          <span class="fine">Free · Windows 10 and 11 · about 120 MB</span>
+          <div class="cta-row">
+            <a class="btn big" href="https://github.com/mayyennie/shelldule/releases/latest/download/Shelldule-Setup.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+              Download for Windows
+            </a>
+            <a class="btn big plain" href="app/">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+              Use it in your browser
+            </a>
+          </div>
+          <span class="fine">Free · Windows 10 and 11 · about 120 MB<br>The <a href="#browser">browser version</a> works on phones and Macs too</span>
         </div>
       </div>
 
@@ -59,7 +66,7 @@
     <section class="shot-wrap">
       <figure class="window">
         <div class="window-bar"><i></i><i></i><i></i><span>Shelldule</span></div>
-        <img src="img/shot-home.png" alt="The Pet Yard page: Pip the penguin sitting on a bench beside a little house, above cards for what's up next, to-dos and what's due today" width="1280" height="800">
+        <img src="img/shot-home.png" alt="The Pet Yard page: Pip the penguin saying good morning beside a little house, with snacks and toys to pick from, a note that the weekly recap is ready, and today's top 3" width="1280" height="800">
       </figure>
     </section>
 
@@ -67,12 +74,12 @@
       <h2>Made just for you</h2>
       <p class="section-lead">Not just another planner. A little friend that gets to know you.</p>
       <div class="you-grid">
-        <article class="you"><img src="img/cat-wave.png" alt=""><div><h3>It knows your name</h3><p>Tell your pet what to call you. It says good morning, good night and well done, just to you.</p></div></article>
+        <article class="you"><img src="img/cat-wave.png" alt=""><div><h3>It knows your name</h3><p>Tell your pet what to call you. It chats, cheers you on and says good morning and well done, often with your name.</p></div></article>
         <article class="you"><img src="img/rabbit-wave.png" alt=""><div><h3>It remembers your birthday</h3><p>Wake up to a birthday wish, and celebrate holidays together.</p></div></article>
         <article class="you"><img src="img/dog-wave.png" alt=""><div><h3>It asks how you feel</h3><p>Pick your mood each day. Your pet answers kindly, and you can look back on how your week felt.</p></div></article>
         <article class="you"><img src="img/turtle-wave.png" alt=""><div><h3>It looks the way you like</h3><p>Name your pets, pick their colours and outfits, and choose from five themes and a dreamy dark mode.</p></div></article>
-        <article class="you"><img src="img/penguin-wave.png" alt=""><div><h3>It grows with you</h3><p>Every task, habit and focus round gives XP. Level up to unlock trophies, skins and new friends.</p></div></article>
-        <article class="you"><img src="img/skin-cat-midnight.png" alt=""><div><h3>It looks after you</h3><p>Gentle reminders to drink water, stretch and rest your eyes, or add your own, plus kind words when you need them.</p></div></article>
+        <article class="you"><img src="img/penguin-wave.png" alt=""><div><h3>It grows with you</h3><p>Every task, habit and focus round gives XP. Level up for mystery boxes, and pick a surprise prize for every trophy.</p></div></article>
+        <article class="you"><img src="img/skin-cat-midnight.png" alt=""><div><h3>It looks after you</h3><p>Gentle reminders to drink water, stretch and rest your eyes, and a check-in at mealtimes to ask if you've eaten.</p></div></article>
       </div>
     </section>
 
@@ -80,15 +87,18 @@
       <h2>Everything for your day, in one cosy place</h2>
       <p class="section-lead">Plan your week, beat your deadlines and focus better, with a friend by your side.</p>
       <div class="grid">
-        <article class="card"><span class="ic">🏡</span><h3>Pet Yard</h3><p>Pat your pet, sit together on the bench, play ball, share snacks and watch it level up as you finish tasks.</p></article>
-        <article class="card"><span class="ic">🗓️</span><h3>Week Ahead</h3><p>See every day of your week in one tidy row, with events, to-dos and deadlines side by side.</p></article>
-        <article class="card"><span class="ic">😊</span><h3>Mood check-ins</h3><p>Pick up to two moods for each day and look back on how your week felt.</p></article>
+        <article class="card"><span class="ic">🏡</span><h3>Pet Yard</h3><p>Pat your pet, sit together on the bench and share snacks. Play with toys too: a ball, a squeaky duck, a flying disc, a yarn ball, or a feather wand your pet can hold.</p></article>
+        <article class="card"><span class="ic">⭐</span><h3>Today's top 3</h3><p>Pick the three things that matter most today and break big ones into small steps. Finish all three for bonus XP and a treat.</p></article>
+        <article class="card"><span class="ic">🗓️</span><h3>Week Ahead</h3><p>Every day of your week with room to write. Events, to-dos and deadlines sit side by side, and you can jot a little note on any day.</p></article>
+        <article class="card"><span class="ic">💌</span><h3>Weekly recap</h3><p>At the start of each week, your pet sums up the last one: what you got done, your focus time, your moods and your notes.</p></article>
         <article class="card"><span class="ic">⏱️</span><h3>Focus Nook</h3><p>A focus timer with breaks. Pop it out into a small floating window and resize it however you like.</p></article>
         <article class="card"><span class="ic">📚</span><h3>Study sessions</h3><p>Mark a study block and see how many rounds, study minutes and breaks it will have. Your pet offers to start the timer.</p></article>
-        <article class="card"><span class="ic">🚩</span><h3>Deadline Dash</h3><p>Never miss a due date. Today's tasks and upcoming exams are right on the home page.</p></article>
-        <article class="card"><span class="ic">💧</span><h3>Gentle reminders</h3><p>Your desktop pet reminds you to drink water, stretch, rest your eyes and take a walk. Add your own reminders or remove any you don't need.</p></article>
-        <article class="card"><span class="ic">🔗</span><h3>Calendars and holidays</h3><p>Add your school or work calendar link, and see your country's public holidays right in your week.</p></article>
-        <article class="card"><span class="ic">🏆</span><h3>Trophies and prizes</h3><p>Unlock achievements, special pet colours, outfits, cosy yard furniture and mystery boxes as you go.</p></article>
+        <article class="card"><span class="ic">🚩</span><h3>Deadline Dash</h3><p>Big countdowns for every due date. What's due today shows right on the home page, and a deadlines board can sit on your desktop.</p></article>
+        <article class="card"><span class="ic">🌱</span><h3>Habit Garden and water</h3><p>Tick off daily habits and watch your streaks grow. A pixel water bottle fills up as you drink, and Drink water ticks itself when you reach your goal.</p></article>
+        <article class="card"><span class="ic">💧</span><h3>Reminders and meals</h3><p>Your desktop pet pops up to remind you to drink water (log a cup right from the reminder), stretch and rest your eyes, and asks if you've eaten around mealtimes.</p></article>
+        <article class="card"><span class="ic">🔗</span><h3>Calendars and holidays</h3><p>Paste your school or work calendar link once, and new classes and meetings appear every 15 minutes. Your country's public holidays show in your week.</p></article>
+        <article class="card"><span class="ic">🏆</span><h3>Trophies and prizes</h3><p>Every trophy brings three surprise prizes to choose from: an outfit, a toy, yard furniture or a special pet colour.</p></article>
+        <article class="card"><span class="ic">🎮</span><h3>Play Corner</h3><p>Take a break with a penalty shootout or Snack Blaster. Win a game for a snack for your pet.</p></article>
       </div>
     </section>
 
@@ -96,11 +106,35 @@
       <div>
         <h2>Your week at a glance</h2>
         <p>Each day is a row, so there's room to write. Add events, to-dos and deadlines in a click, and tag them by subject so everything is colour coded.</p>
-        <p>Feeling tired on Monday and happy on Tuesday? Tap the mood button on any day.</p>
+        <p>Jot a note about your day, and tap the mood button to say how you felt.</p>
       </div>
       <figure class="window">
         <div class="window-bar"><i></i><i></i><i></i><span>Week Ahead</span></div>
-        <img src="img/shot-week.png" alt="Week Ahead page with each day as a row of events, to-dos and deadlines, and mood faces on the right" width="1280" height="800" loading="lazy">
+        <img src="img/shot-week.png" alt="Week Ahead page with each day as a row of events, to-dos and deadlines, little day notes, and mood faces on the right" width="1280" height="800" loading="lazy">
+      </figure>
+    </section>
+
+    <section class="section split flip">
+      <div>
+        <h2>A little recap every week</h2>
+        <p>When a new week starts, your pet has a recap ready: to-dos and deadlines done, focus time, habit ticks and your busiest day.</p>
+        <p>It also gathers your moods and day notes, so you can see how the week really felt.</p>
+      </div>
+      <figure class="window">
+        <div class="window-bar"><i></i><i></i><i></i><span>Weekly recap</span></div>
+        <img src="img/shot-recap.png" alt="The weekly recap: Pip saying what a week, with 23 to-dos done, 5 hours 25 minutes of focus, 16 habit ticks, the week's moods and notes from four days" width="1280" height="800" loading="lazy">
+      </figure>
+    </section>
+
+    <section class="section split">
+      <div>
+        <h2>A friend who looks after you</h2>
+        <p>Tap +250 or +500 as you drink and watch your pixel bottle fill up. Reach your goal and Drink water ticks itself. Set your own cup, bottle and goal sizes.</p>
+        <p>Your pet also pops up on your desktop to remind you to drink water, stretch or rest your eyes, and asks if you've eaten around mealtimes. Quiet hours keep it calm at night.</p>
+      </div>
+      <figure class="window">
+        <div class="window-bar"><i></i><i></i><i></i><span>Habit Garden</span></div>
+        <img src="img/shot-habits.png" alt="Habit Garden page: a Drink water habit with a pixel bottle half full at 1,000 of 2,000 ml and a 6 day streak, two more habits, and cards for reminders and meal check-ins" width="1280" height="800" loading="lazy">
       </figure>
     </section>
 
@@ -112,7 +146,7 @@
       </div>
       <figure class="window dark">
         <div class="window-bar"><i></i><i></i><i></i><span>Focus Nook</span></div>
-        <img src="img/shot-focus-dark.png" alt="Focus Nook page in dark mode with a 25 minute timer, Pip the penguin cheering, and reminders you can change" width="1280" height="800" loading="lazy">
+        <img src="img/shot-focus-dark.png" alt="Focus Nook page in dark mode with a 25 minute timer running, Pip the penguin cheering, study mode and your focus stats" width="1280" height="800" loading="lazy">
       </figure>
     </section>
 
@@ -138,6 +172,37 @@
       </div>
     </section>
 
+    <section id="browser" class="section">
+      <h2>No Windows computer? Use it in your browser</h2>
+      <p class="section-lead">Open Shelldule on your phone, a Mac or any computer. Nothing to install and no account. A few things only the Windows app can do.</p>
+      <div class="compare">
+        <div class="card">
+          <h3>Works in your browser</h3>
+          <ul class="ticks">
+            <li>Pet Yard, snacks, toys and games</li>
+            <li>Today's plan, top 3, Week Ahead, notes and moods</li>
+            <li>Focus timer and study sessions</li>
+            <li>Deadlines, habits, streaks and the water bottle</li>
+            <li>Trophies, prizes, themes and dark mode</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Only in the Windows app</h3>
+          <ul class="crosses">
+            <li>Your pet living on your desktop</li>
+            <li>Pop-up reminders, meal check-ins and alerts</li>
+            <li>Calendar links and public holidays (you can still add an .ics file)</li>
+            <li>Quick add from any app, desktop widgets and daily backups</li>
+          </ul>
+        </div>
+      </div>
+      <p class="compare-note">In the browser, your plans are saved in that browser on that device only. They don't sync to your other devices or the Windows app, and clearing your browser data deletes them.</p>
+      <p class="center"><a class="btn big plain" href="app/">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg>
+        Open Shelldule in your browser
+      </a></p>
+    </section>
+
     <section id="install" class="section">
       <h2>Install in a minute</h2>
       <ol class="steps">
@@ -151,8 +216,9 @@
       <h2>Questions</h2>
       <div class="faq">
         <details><summary>Is it really free?</summary><p>Yes. Shelldule is free to download and use. There are no ads and nothing to buy.</p></details>
-        <details><summary>Do I need an account?</summary><p>No. There's no sign-up. Your plans stay on your own computer.</p></details>
-        <details><summary>Does it work on Mac or phones?</summary><p>Not yet. Shelldule is for Windows 10 and 11 for now.</p></details>
+        <details><summary>Do I need an account?</summary><p>No. There's no sign-up. Your plans stay on your own computer, or in your browser if you use the browser version.</p></details>
+        <details><summary>Can I use it on my phone or a Mac?</summary><p>Yes, in your browser. <a href="app/">Open the browser version</a> on any phone, tablet or computer. It can't put your pet on your desktop or send pop-up reminders, so for everything, use the Windows app. There's no Mac app.</p></details>
+        <details><summary>Do my plans sync between my phone and computer?</summary><p>No. Each browser, and the Windows app, keeps its own plans on that device.</p></details>
         <details><summary>Why does Windows warn me?</summary><p>Windows shows a warning for new apps that aren't widely downloaded yet. Click <i>More info</i>, then <i>Run anyway</i> to install.</p></details>
         <details><summary>How do I uninstall it?</summary><p>Open Windows Settings, go to Apps, find Shelldule and click Uninstall.</p></details>
       </div>
@@ -162,10 +228,13 @@
       <img class="last-pet" src="img/hero.png" alt="">
       <h2>Your new friend is waiting to meet you</h2>
       <p class="section-lead">Free, no account, and your plans stay on your own computer.</p>
-      <a class="btn big" href="https://github.com/mayyennie/shelldule/releases/latest/download/Shelldule-Setup.exe">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
-        Download for Windows
-      </a>
+      <div class="cta-row center">
+        <a class="btn big" href="https://github.com/mayyennie/shelldule/releases/latest/download/Shelldule-Setup.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          Download for Windows
+        </a>
+        <a class="btn big plain" href="app/">Use it in your browser</a>
+      </div>
     </section>
   </main>
 
