@@ -572,6 +572,11 @@
   const MOOD_COLORS = { happy: '#ffd66e', excited: '#ffad6b', loved: '#ff9fbf', calm: '#9fe3c6', tired: '#c9b6f5', sad: '#9fc9f5', stressed: '#f59a8a', grumpy: '#b3adc9' };
   const MONTH_SHOW = 3; // things shown in a day before "+N more"
   const monthOf = (k) => `${k.slice(0, 7)}-01`;
+  // The month keeps to the big things: deadlines and one-off events. Repeating ones (classes, the gym) show
+  // only if you switch them on, remembered on this computer.
+  const REPEATS_KEY = 'shelldule-month-repeats';
+  try { view.monthRepeats = localStorage.getItem(REPEATS_KEY) === '1'; } catch (e) { view.monthRepeats = false; }
+  const repeats = (e) => !!(e.repeat && e.repeat.type && e.repeat.type !== 'none');
   function pageMonth() {
     const t = today();
     const first = monthOf(view.day);
@@ -582,8 +587,11 @@
     for (let k = P.startOfWeek(first, ws); k <= last || cells.length % 7; k = P.addDays(k, 1)) cells.push(k);
     const name = `${MONTH_LONG[m - 1]} ${y}`;
     const thisMonth = monthOf(t) === first;
+    let hidden = 0;
     const cell = (k) => {
-      const evs = P.eventsOn(state.events, k);
+      const all = P.eventsOn(state.events, k);
+      const evs = view.monthRepeats ? all : all.filter((e) => !repeats(e));
+      if (monthOf(k) === first) hidden += all.length - evs.length;
       const dls = state.deadlines.filter((x) => x.date === k && !x.done);
       // Deadlines due any time first, then all-day events, then the rest by time.
       const items = [
@@ -593,11 +601,12 @@
       const more = items.length - MONTH_SHOW;
       const moods = (state.moods[k] || []).filter((x) => MOOD_COLORS[x]);
       const hol = holidayOn(k);
-      const cls = ['mday', monthOf(k) !== first && 'out', k === t && 'today', k < t && 'past', moods.length && 'mood'].filter(Boolean).join(' ');
-      const tint = moods.length ? ` style="--m1:${MOOD_COLORS[moods[0]]};--m2:${MOOD_COLORS[moods[1] || moods[0]]}"` : '';
+      const cls = ['mday', monthOf(k) !== first && 'out', k === t && 'today', k < t && 'past', moods.length && 'has-mood'].filter(Boolean).join(' ');
       const label = [fmt(k, { long: true }), k === t && 'today', hol, items.length && `${items.length} thing${items.length === 1 ? '' : 's'}`, moods.length && `felt ${moods.map((x) => G.MOODS[x].toLowerCase()).join(' and ')}`].filter(Boolean).join(', ');
-      return `<button class="${cls}" data-a="month-day" data-date="${k}"${tint} aria-label="${esc(label)}" title="Open this day in its week">
-        <span class="md-top"><b>${Number(k.slice(8))}</b>${hol ? `<span class="md-hol" title="${esc(hol)}">${icon('star')}</span>` : ''}${moods.length ? `<span class="md-moods">${moods.map((x) => `<img src="${UI.iconURL('mood', x, 2)}" alt="" title="${esc(G.MOODS[x])}">`).join('')}</span>` : ''}</span>
+      // How you felt: a tiny dot of each mood's colour in the top-right corner.
+      return `<button class="${cls}" data-a="month-day" data-date="${k}" aria-label="${esc(label)}" title="Open this day in its week">
+        <span class="md-top"><b>${Number(k.slice(8))}</b>${hol ? `<span class="md-hol" title="${esc(hol)}">${icon('star')}</span>` : ''}</span>
+        ${moods.length ? `<span class="md-moods" aria-hidden="true">${moods.map((x) => `<i style="--mc:${MOOD_COLORS[x]}" title="${esc(G.MOODS[x])}"></i>`).join('')}</span>` : ''}
         <span class="md-items">${items.slice(0, MONTH_SHOW).map((x) => x.html).join('')}${more > 0 ? `<span class="md-more">+${more}<span class="long"> more</span></span>` : ''}</span>
       </button>`;
     };
@@ -613,8 +622,15 @@
         </div>
         <button class="btn" data-a="new-event" data-date="${thisMonth ? t : first}">${icon('calendar')} Add event</button>
       </div>
-      <div class="month-head" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<span>${P.DAY_SHORT[(ws + i) % 7]}</span>`).join('')}</div>
-      <div class="month">${cells.map(cell).join('')}</div>`;
+      ${(() => {
+        const grid = cells.map(cell).join('');
+        return `<div class="month-bar">
+          <label class="month-opt"><span class="switch"><input type="checkbox" data-month-repeats ${view.monthRepeats ? 'checked' : ''}><span></span></span>
+            <span>Show repeating events<span class="long">, like weekly classes</span>${!view.monthRepeats && hidden ? ` <span class="sub">(${hidden} hidden)</span>` : ''}</span></label>
+        </div>
+        <div class="month-head" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<span>${P.DAY_SHORT[(ws + i) % 7]}</span>`).join('')}</div>
+        <div class="month">${grid}</div>`;
+      })()}`;
   }
 
   /** Under a day's list: a short note about the day. Click it to write or edit. */
@@ -2313,6 +2329,11 @@
     else if (d.toggleDl) act({ type: 'deadline/toggle', id: d.toggleDl });
     else if (d.stepToggle) { const [kind, id, step] = d.stepToggle.split(':'); act({ type: 'step/toggle', kind, id, step }); }
     else if (el.id === 'day-pick') { if (P.isKey(el.value)) { view.day = el.value; render(); } }
+    else if ('monthRepeats' in d) {
+      view.monthRepeats = el.checked;
+      try { localStorage.setItem(REPEATS_KEY, el.checked ? '1' : '0'); } catch (err) { /* fine */ }
+      render();
+    }
     else if (d.set) act({ type: 'settings/update', patch: { [d.set]: el.checked } });
     else if (d.setNum) act({ type: 'settings/update', patch: { [d.setNum]: Number(el.value) } });
     else if (d.setStr) act({ type: 'settings/update', patch: { [d.setStr]: el.value } });

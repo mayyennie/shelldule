@@ -1031,7 +1031,7 @@ html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
 .month-head { margin-bottom: 6px; }
 .month-head span { text-align: center; font-size: 12px; font-weight: 800; color: var(--ink-2); }
 .mday {
-  display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 108px; padding: 6px; overflow: hidden; cursor: pointer;
+  position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 108px; padding: 6px; overflow: hidden; cursor: pointer;
   text-align: left; font: inherit; color: var(--ink); background: var(--card); border: 2px solid var(--edge); box-shadow: var(--bevel);
 }
 .mday:hover { border-color: var(--accent); }
@@ -1039,15 +1039,17 @@ html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
 .mday.out { opacity: .5; }
 .mday.past .md-items { opacity: .8; }
 .mday.today { border-color: var(--accent); box-shadow: 0 3px 0 var(--accent-2); }
-/* How you felt: the day is tinted with its mood's colour (two moods share it). */
-.mday.mood { background: linear-gradient(135deg, color-mix(in srgb, var(--m1) 38%, var(--card)) 50%, color-mix(in srgb, var(--m2) 38%, var(--card)) 50%); }
 .md-top { display: flex; align-items: center; gap: 4px; min-height: 22px; }
 .md-top b { min-width: 22px; height: 22px; display: grid; place-items: center; font-family: var(--round); font-size: 13px; border-radius: 50%; }
 .mday.today .md-top b { background: var(--accent); color: var(--on-accent); }
 .md-hol { display: inline-flex; color: var(--warn); }
 .md-hol svg { width: 13px; height: 13px; }
-.md-moods { display: inline-flex; margin-left: auto; }
-.md-moods img { width: 20px; image-rendering: pixelated; }
+.mday.has-mood .md-top { padding-right: 22px; }
+/* How you felt: a tiny dot of each mood's colour, top right, with a thin ring (event dots have none). */
+.md-moods { position: absolute; top: 9px; right: 8px; display: flex; gap: 4px; pointer-events: none; }
+.md-moods i { width: 8px; height: 8px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--edge) 55%, transparent); }
+.month-bar { display: flex; justify-content: flex-end; margin: -10px 0 10px; }
+.month-opt { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
 .md-items { display: grid; gap: 3px; min-width: 0; }
 .mi { display: flex; align-items: center; gap: 3px; min-width: 0; padding: 1px 4px; font-size: 11px; line-height: 1.35;
   background: color-mix(in srgb, var(--c, var(--accent)) 22%, var(--card)); border-left: 3px solid var(--c, var(--accent)); }
@@ -1065,7 +1067,12 @@ html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
   .month, .month-head { gap: 3px; }
   .mday { min-height: 62px; padding: 4px 3px; gap: 3px; }
   .md-top b { min-width: 18px; height: 18px; font-size: 11px; }
-  .md-moods, .md-hol { display: none; } /* the tint still shows the mood */
+  .md-hol { display: none; }
+  .md-moods { top: 5px; right: 3px; gap: 2px; flex-direction: column; } /* stacked, so they stay clear of the date */
+  .md-moods i { width: 6px; height: 6px; }
+  .mday.has-mood .md-top { padding-right: 8px; }
+  .month-bar { justify-content: flex-start; margin-top: 0; }
+  .month-opt .long { display: none; }
   .md-items { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; }
   .mi { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--c, var(--accent)); }
   .mi.dl { background: var(--danger); }
