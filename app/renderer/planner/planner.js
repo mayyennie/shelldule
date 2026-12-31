@@ -1193,11 +1193,16 @@
     const x = state.stats;
     const pet = UI.petURL(state, 4, { pose: 'paw', mouth: 'happy' });
     const snack = (id, cls) => `<img class="${cls}" src="${UI.iconURL('treat', id, 3)}" alt="">`;
+    // Snack Blaster: your best time on the hardest level you've won.
+    const blastLv = ['hard', 'medium', 'easy'].find((k) => A.blasterTimes(state, k).length);
+    const blastBest = blastLv ? A.blasterTimes(state, blastLv)[0].ms : 0;
+    const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}.${Math.floor((ms % 1000) / 100)}`;
+    const wins = (n) => `${n} win${n === 1 ? '' : 's'}`;
     const games = [
       {
         id: 'blaster', name: 'Snack Blaster', tag: 'Team up',
         blurb: `Grumpy gloomies are floating in. You and ${name} throw snacks to cheer them up before they reach your house.`,
-        stats: x.blasterGames ? `Best: wave ${x.blasterBest} of ${A.BLASTER_WAVES} · ${x.blasterWins} win${x.blasterWins === 1 ? '' : 's'}` : 'New! Not played yet',
+        stats: !x.blasterGames ? 'New! Not played yet' : blastLv ? `Best: ${mmss(blastBest)} on ${blastLv[0].toUpperCase() + blastLv.slice(1)} · ${wins(x.blasterWins)}` : `${wins(x.blasterWins)} · no best time yet`,
         art: snack('cookie', 's1') + snack('strawberry', 's2') + snack('cupcake', 's3'),
       },
       {
@@ -1208,7 +1213,7 @@
       },
       {
         id: 'memory', name: 'Snack pairs', tag: 'Memory',
-        blurb: `Flip cards to find matching snacks, taking turns with ${name}. ${name} remembers too, so watch closely!`,
+        blurb: `Flip cards to find matching snacks. Race ${name} to clear your board first, or team up and beat the clock together.`,
         stats: x.memoryGames ? `${x.memoryWins} win${x.memoryWins === 1 ? '' : 's'} · ${x.pairsFound} pair${x.pairsFound === 1 ? '' : 's'} found` : 'New! Not played yet',
         art: `<span class="mc mc1"></span><span class="mc mc2"><img src="${UI.iconURL('treat', 'donut', 3)}" alt=""></span><span class="mc mc3"><img src="${UI.iconURL('treat', 'donut', 3)}" alt=""></span><span class="mc mc4"></span>`,
       },

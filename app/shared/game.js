@@ -357,10 +357,10 @@
       ['saves_250', 'Golden gloves', 'Make 250 penalty saves', 250, ['treats', 15]],
     ]),
     ...series('play', 'blasterWins', [
-      ['blaster_win', 'Sunshine squad', 'Clear all 5 waves in Snack Blaster', 1, ['treats', 6]],
-      ['blaster_5', 'Sunshine hero', 'Clear all 5 waves in Snack Blaster 5 times', 5, ['treats', 10]],
-      ['blaster_10', 'Sunshine legend', 'Clear all 5 waves in Snack Blaster 10 times', 10, ['treats', 15]],
-      ['blaster_25', 'Rain stopper', 'Clear all 5 waves in Snack Blaster 25 times', 25, ['treats', 22]],
+      ['blaster_win', 'Sunshine squad', 'Save the yard in Snack Blaster, on any level', 1, ['treats', 6]],
+      ['blaster_5', 'Sunshine hero', 'Save the yard in Snack Blaster 5 times', 5, ['treats', 10]],
+      ['blaster_10', 'Sunshine legend', 'Save the yard in Snack Blaster 10 times', 10, ['treats', 15]],
+      ['blaster_25', 'Rain stopper', 'Save the yard in Snack Blaster 25 times', 25, ['treats', 22]],
     ]),
     ...series('play', 'memoryWins', [
       ['memory_win', 'Sharp memory', 'Win a game of Snack pairs', 1, ['treats', 4]],

@@ -2,6 +2,8 @@
 // Aim with the mouse and click (or hold) to throw snacks: one snack cheers a gloomy right up.
 // Your companion helps by sending heart sparkles at gloomies that come close.
 // Every cheer fills the team meter; when it's full, press Space (or click your companion) for a Team Blast.
+// Easy, Medium or Hard: more waves on each, and every wave brings more gloomies than the last.
+// Save the yard as fast as you can: your 3 best times on each level go on its own board.
 (async function () {
   const api = window.companion;
   const G = window.LCGame;
@@ -14,7 +16,8 @@
   const $ = (id) => document.getElementById(id);
   const banner = $('banner');
   const overlay = $('overlay');
-  const hint = $('hint');
+  const bestsEl = $('bests');
+  const clockEl = $('score');
   const sayEl = $('say');
   const teamBtn = $('team');
 
@@ -29,9 +32,7 @@
   const HOUSE_EDGE = 30; // a gloomy that floats past this reaches the house
   const PET = { x: 30, y: GROUND - 36 }; // sprite top-left
   const PAW = { x: 54, y: 80 }; // where snacks fly from
-  const WAVES = A.BLASTER_WAVES;
   const HEARTS = 3;
-  const TEAM_MAX = 10;
   const PET_EVERY = 1400; // ms between your companion's heart sparkles
   const PET_RANGE = 78;
   const THROW_EVERY = 230; // ms between snacks while you hold the mouse
@@ -39,6 +40,44 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // ---------- levels ----------
+  // Wave n (from 1) on each level: how many gloomies, how fast they float, the gap between them (ms),
+  // and how many are big (3 snacks each) or zig-zag. Each wave is a little busier than the one before.
+  const LEVELS = {
+    easy: {
+      name: 'Easy', desc: 'Gentle', team: 10,
+      wave: (n) => ({ count: 4 + n * 2, speed: 9 + n * 2.5, gap: Math.max(700, 1600 - n * 170), big: n >= 4 ? 0.12 : 0, zig: n >= 3 ? 0.15 + (n - 3) * 0.1 : 0 }),
+    },
+    medium: {
+      name: 'Medium', desc: 'Faster', team: 13,
+      wave: (n) => ({ count: 4 + n * 3, speed: Math.min(42, 11 + n * 3.5), gap: Math.max(420, 1500 - n * 150), big: n >= 3 ? Math.min(0.3, 0.14 + (n - 3) * 0.04) : 0, zig: n >= 2 ? Math.min(0.5, 0.2 + (n - 2) * 0.06) : 0 }),
+    },
+    hard: {
+      name: 'Hard', desc: 'Big crowds', team: 16,
+      wave: (n) => ({ count: 6 + n * 3, speed: Math.min(52, 14 + n * 3.5), gap: Math.max(330, 1300 - n * 90), big: n >= 2 ? Math.min(0.4, 0.15 + (n - 2) * 0.03) : 0, zig: Math.min(0.6, 0.25 + (n - 1) * 0.04) }),
+    },
+  };
+  const wavesOn = (lv) => A.BLASTER_LEVELS[lv];
+  // Cheers needed to fill the Team Blast meter: more on harder levels.
+  const teamMax = () => LEVELS[g ? g.level : level].team;
+  const SAVED_LEVEL = 'shelldule-blaster-level';
+  let level = 'easy';
+  try { const v = localStorage.getItem(SAVED_LEVEL); if (v && LEVELS[v] && Object.hasOwn(LEVELS, v)) level = v; } catch (e) { /* no saved choice */ }
+  function setLevel(lv) {
+    if (!Object.hasOwn(LEVELS, lv)) return;
+    level = lv;
+    try { localStorage.setItem(SAVED_LEVEL, lv); } catch (e) { /* fine */ }
+  }
+
+  // ---------- times ----------
+  const clock = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const exact = (ms) => `${clock(ms)}.${Math.floor((ms % 1000) / 100)}`;
+  const dayText = (day) => {
+    const [y, m, d] = String(day).split('-').map(Number);
+    return y ? new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+  };
+  const bestsOf = (lv) => A.blasterTimes(state, lv);
 
   // ---------- pictures ----------
   const INK = '#4a3b47';
@@ -124,19 +163,11 @@
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
-  function waveSetup(n) {
-    return {
-      count: 4 + n * 3,
-      speed: 10 + n * 3,
-      gap: Math.max(480, 1550 - n * 210),
-      big: n >= 3 ? 0.14 + (n - 3) * 0.08 : 0,
-      zig: n >= 2 ? 0.2 + (n - 2) * 0.12 : 0,
-    };
-  }
-
   function newGame() {
-    return { wave: 0, cleared: 0, hearts: HEARTS, cheered: 0, team: 0, toSpawn: 0, spawnAt: 0, setup: null, gloomies: [], snacks: [], sparkles: [], parts: [], petShotAt: 0, streak: 0 };
+    return { level, waves: wavesOn(level), t0: 0, ms: 0, wave: 0, cleared: 0, hearts: HEARTS, cheered: 0, team: 0, toSpawn: 0, spawnAt: 0, setup: null, gloomies: [], snacks: [], sparkles: [], parts: [], petShotAt: 0, streak: 0 };
   }
+  // The clock runs from the first wave until the yard is saved (or the last heart is lost).
+  const elapsed = () => (!g || !g.t0 ? 0 : g.ms || performance.now() - g.t0);
 
   // ---------- talking ----------
   let sayTimer = null;
@@ -174,30 +205,58 @@
   // ---------- header and footer ----------
   function renderHud() {
     $('pet-name').textContent = petName();
-    $('wave').textContent = `${g ? Math.max(1, Math.min(WAVES, g.wave || 1)) : 1} / ${WAVES}`;
-    $('score').textContent = g ? g.cheered : 0;
-    const left = g ? g.hearts : HEARTS;
-    $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => `<i class="${i < left ? '' : 'gone'}"></i>`).join('');
+    const waves = g ? g.waves : wavesOn(level);
+    $('wave').textContent = `${g ? Math.max(1, Math.min(waves, g.wave || 1)) : 1} / ${waves}`;
+    const left = g && g.setup ? g.toSpawn + g.gloomies.filter((x) => x.mood === 'grumpy').length : 0;
+    $('left').textContent = g && g.setup && phase === 'play' ? `${left} gloomies to go` : LEVELS[g ? g.level : level].name;
+    $('score').textContent = clock(elapsed());
+    const hearts = g ? g.hearts : HEARTS;
+    $('hearts').innerHTML = Array.from({ length: HEARTS }, (_, i) => `<i class="${i < hearts ? '' : 'gone'}"></i>`).join('');
     const team = g ? g.team : 0;
-    $('team-fill').style.width = `${(team / TEAM_MAX) * 100}%`;
-    const ready = !!g && phase === 'play' && team >= TEAM_MAX;
+    $('team-fill').style.width = `${(team / teamMax()) * 100}%`;
+    const ready = !!g && phase === 'play' && team >= teamMax();
     teamBtn.classList.toggle('ready', ready);
     teamBtn.disabled = !ready;
     teamBtn.querySelector('.label').textContent = ready ? 'Team Blast! (Space)' : 'Team Blast';
   }
-  function setHint(html) { hint.innerHTML = html; }
+  // The board at the bottom: your 3 best times on this level. `fresh` marks the one you just set.
+  function renderBests(lv = level, fresh = 0) {
+    const list = bestsOf(lv);
+    const rows = [0, 1, 2].map((i) => (list[i]
+      ? `<li class="${i + 1 === fresh ? 'new' : ''}" title="${esc(dayText(list[i].day))}"><i class="m${i + 1}">${i + 1}</i>${exact(list[i].ms)}</li>`
+      : `<li class="none"><i class="m${i + 1}">${i + 1}</i>–</li>`)).join('');
+    bestsEl.innerHTML = `<span class="bt-title">Best times · ${LEVELS[lv].name}</span><ol>${rows}</ol>`;
+  }
+  // The same, bigger, with the day, for the start and end panels.
+  function topList(lv, fresh = 0) {
+    const list = bestsOf(lv);
+    if (!list.length) return `<p class="tops-none">No best times on ${LEVELS[lv].name} yet. Save the yard to set one!</p>`;
+    return `<ol class="tops">${list.map((e, i) => `<li class="${i + 1 === fresh ? 'new' : ''}"><i class="m${i + 1}">${i + 1}</i><b>${exact(e.ms)}</b><span>${esc(dayText(e.day))}</span></li>`).join('')}</ol>`;
+  }
+  function levelButtons() {
+    return `<div class="levels">${Object.entries(LEVELS).map(([k, lv]) => `<button class="level ${k === level ? 'on' : ''}" data-act="level" data-level="${k}" aria-pressed="${k === level}"><b>${lv.name}</b><span>${wavesOn(k)} waves · ${esc(lv.desc)}</span></button>`).join('')}</div>`;
+  }
+  function pickLevel(lv) {
+    setLevel(lv);
+    overlay.querySelectorAll('.level').forEach((b) => { const on = b.dataset.level === level; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    const tops = overlay.querySelector('.tops-wrap');
+    if (tops) tops.innerHTML = `<h2>Best times · ${LEVELS[level].name}</h2>${topList(level)}`;
+    if (!g || phase === 'intro' || phase === 'end') renderBests(level);
+    if (phase === 'intro') renderHud();
+  }
 
   // ---------- waves ----------
   function startWave() {
     g.wave++;
-    g.setup = waveSetup(g.wave);
+    g.setup = LEVELS[g.level].wave(g.wave);
     g.toSpawn = g.setup.count;
     g.spawnAt = performance.now() + 900;
     phase = 'play';
     renderHud();
-    showBanner(g.wave === WAVES ? 'LAST WAVE!' : `WAVE ${g.wave}`, 'good');
+    showBanner(g.wave === g.waves ? 'LAST WAVE!' : `WAVE ${g.wave}`, 'good');
     if (g.wave === 1) later(500, () => say(line('start')));
-    else if (g.wave === 3) later(700, () => say('Big gloomies need a few snacks!', 2600));
+    else if (g.setup.big && !LEVELS[g.level].wave(g.wave - 1).big) later(700, () => say('Big gloomies need a few snacks!', 2600));
+    else if (g.wave > 1 && Math.random() < 0.5) later(700, () => say(pick([`${g.setup.count} gloomies this time!`, 'Even more of them now!', 'Here comes a bigger crowd!']), 2000));
   }
   function spawn(now) {
     const st = g.setup;
@@ -220,8 +279,9 @@
     phase = 'between';
     g.cleared = g.wave;
     firing = false;
+    if (g.wave >= g.waves) g.ms = Math.max(1, performance.now() - g.t0); // the clock stops: yard saved
     renderHud();
-    if (g.wave >= WAVES) {
+    if (g.wave >= g.waves) {
       showBanner('YARD SAVED!', 'good', 1600);
       later(1500, () => finish('win'));
       return;
@@ -249,7 +309,7 @@
     gl.color = Math.floor(Math.random() * HAPPY_COLORS.length);
     gl.life = 0;
     g.cheered++;
-    g.team = Math.min(TEAM_MAX, g.team + 1);
+    g.team = Math.min(teamMax(), g.team + 1);
     const cx = gl.x + gl.w / 2;
     const cy = gl.y + gl.h / 2;
     for (let i = 0; i < (gl.big ? 12 : 7); i++) {
@@ -260,7 +320,7 @@
       g.streak++;
       if (g.streak % 5 === 0) say(line('nice'), 1600);
     }
-    if (g.team === TEAM_MAX && by !== 'blast') say(line('ready'), 2600);
+    if (g.team === teamMax() && by !== 'blast') say(line('ready'), 2600);
     renderHud();
   }
   // Only gloomies all the way inside the box can be cheered up.
@@ -272,7 +332,7 @@
     if (gl.hp <= 0) cheerUp(gl, by);
   }
   function teamBlast() {
-    if (phase !== 'play' || !g || g.team < TEAM_MAX) return;
+    if (phase !== 'play' || !g || g.team < teamMax()) return;
     g.team = 0;
     showBanner('TEAM BLAST!', 'good', 1200);
     say(line('blast'), 2000);
@@ -308,6 +368,8 @@
   // ---------- update ----------
   function update(now, dt) {
     if (phase === 'play') {
+      // Cleared the sky? The next gloomy hurries in, so quick play makes a quicker time.
+      if (g.toSpawn > 0 && !g.gloomies.some((x) => x.mood === 'grumpy')) g.spawnAt = Math.min(g.spawnAt, now + 250);
       if (g.toSpawn > 0 && now >= g.spawnAt) spawn(now);
       if (firing) throwSnack(now);
       petHelp(now);
@@ -317,7 +379,7 @@
       gl.t += dt;
       if (gl.flash > 0) gl.flash -= dt;
       if (gl.mood === 'grumpy') {
-        gl.x -= gl.speed * dt;
+        gl.x -= gl.speed * dt * (gl.x + gl.w > W ? 4 : 1); // they swoop in, then drift
         gl.y = gl.baseY + Math.sin(gl.t * (gl.zig ? 2.4 : 1.6)) * (gl.zig ? 12 : 2);
         gl.y = clamp(gl.y, 2, GROUND - gl.h - 6);
         if (gl.x < HOUSE_EDGE - gl.w / 2 && phase === 'play') {
@@ -329,6 +391,7 @@
           setFace({ eyes: 'squint', mouth: 'o' }, 900);
           renderHud();
           if (g.hearts <= 0) {
+            g.ms = Math.max(1, performance.now() - g.t0);
             phase = 'end';
             firing = false;
             showBanner('OH NO!', 'bad', 1400);
@@ -391,7 +454,7 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, GROUND);
     // the sun peeks out more with every wave you clear
-    const sunY = 30 - (g ? g.cleared : 0) * 4;
+    const sunY = 30 - (g ? (g.cleared / g.waves) * 20 : 0);
     if (dark) {
       // a crescent moon and a few stars at night
       // a pixel crescent: a disc with a smaller one cut out of its right side
@@ -467,6 +530,10 @@
     const dt = Math.min(0.05, lastFrame ? (now - lastFrame) / 1000 : 0);
     lastFrame = now;
     update(now, dt);
+    if (g && phase === 'play') {
+      const t = clock(elapsed());
+      if (clockEl.textContent !== t) clockEl.textContent = t;
+    }
     ctx.save();
     if (shake > 0) {
       shake -= dt;
@@ -499,21 +566,23 @@
     clearTimers();
     phase = 'intro';
     g = null;
+    petFace = null;
     banner.hidden = true;
     sayEl.hidden = true;
     renderHud();
-    setHint('');
+    renderBests(level);
     const name = esc(petName());
     overlay.innerHTML = `<div class="panel">
-      <img src="${UI.petURL(state, 3, { eyes: 'happy', pose: 'paw' })}" alt="">
       <h1>Snack Blaster</h1>
-      <p>Grumpy gloomies are floating toward your house! Cheer them up with snacks.</p>
+      <p>Grumpy gloomies are floating toward your house! Cheer them up with snacks, as fast as you can.</p>
       <ul>
         <li><b>You:</b> aim with your mouse, click or hold to throw snacks.</li>
         <li><b>${name}:</b> sends heart sparkles at gloomies that come close.</li>
         <li><b>Together:</b> fill the team meter, then press <kbd>Space</kbd> or click ${name} for a Team Blast!</li>
-        <li>Clear ${WAVES} waves to win. Don't let ${HEARTS} gloomies reach the house.</li>
+        <li>Every wave brings more gloomies. Clear them all to save the yard, and don't let ${HEARTS} reach the house.</li>
       </ul>
+      ${levelButtons()}
+      <div class="tops-wrap"><h2>Best times · ${LEVELS[level].name}</h2>${topList(level)}</div>
       <div class="row"><button class="btn primary" data-act="start">Let's go!</button></div>
     </div>`;
     overlay.querySelector('[data-act="start"]').focus();
@@ -521,37 +590,48 @@
 
   function start() {
     clearTimers();
+    petFace = null;
     overlay.innerHTML = '';
     g = newGame();
     lastThrow = 0;
-    setHint('Click or hold to throw snacks <span class="keys">· <kbd>Space</kbd> for a Team Blast</span>');
+    renderBests(g.level);
+    g.t0 = performance.now();
     startWave();
   }
 
   async function finish(result) {
     phase = 'end';
     firing = false;
-    setHint('');
+    if (!g.ms) g.ms = Math.max(1, performance.now() - g.t0);
     renderHud();
-    const waves = result === 'win' ? WAVES : g.cleared;
+    const waves = result === 'win' ? g.waves : g.cleared;
     let fx = [];
     try {
-      const res = await api.dispatch({ type: 'game/blaster', waves, cheered: g.cheered, result });
+      const res = await api.dispatch({ type: 'game/blaster', level: g.level, waves, cheered: g.cheered, result, ms: Math.round(g.ms) });
       fx = (res && res.effects) || [];
     } catch (e) { fx = []; }
     const f = fx.find((x) => x.type === 'blaster') || { xp: 0, treats: [] };
     const achievements = fx.filter((x) => x.type === 'achievement');
     const won = result === 'win';
+    const rank = won ? f.rank || 0 : 0;
+    renderBests(g.level, rank);
+    const lv = LEVELS[g.level].name;
+    const timeLine = won
+      ? (rank === 1 ? `New best time on ${lv}: ${exact(g.ms)}!` : rank ? `${exact(g.ms)}: your ${['', '', '2nd', '3rd'][rank]} best time on ${lv}!` : `You saved the yard in ${exact(g.ms)}.`)
+      : `${g.cleared} of ${g.waves} waves cleared on ${lv}, in ${clock(g.ms)}.`;
     const got = [f.xp ? `+${f.xp} XP` : '', ...(f.treats || []).map((t) => `a ${G.TREATS[t].name.toLowerCase()}`)].filter(Boolean);
+    setFace({ eyes: won ? 'heart' : 'happy', mouth: 'open', pose: 'paw' }, 10 * 60000); // your companion, beside the panel
     overlay.innerHTML = `<div class="panel">
-      <img src="${UI.petURL(state, 3, { eyes: won ? 'heart' : 'happy', pose: 'paw' })}" alt="">
       <h1>${won ? 'Yard saved!' : 'Good try!'}</h1>
       <p>“${esc(G.pick(won ? G.LINES.blasterWin : G.LINES.blasterLose, userName()))}”</p>
+      <p class="${rank ? 'got' : ''}">${timeLine}</p>
       <ul>
-        <li>${g.cheered} gloomies cheered up · ${waves} of ${WAVES} waves cleared</li>
+        <li>${g.cheered} gloomies cheered up</li>
         ${got.length ? `<li class="got">You got ${esc(got.join(' and '))}</li>` : '<li>No more play XP today, but thanks for playing!</li>'}
         ${achievements.map((a) => `<li class="got">Achievement unlocked: ${esc(a.name)}! Pick your prize on the Trophy Shelf.</li>`).join('')}
       </ul>
+      <div class="tops-wrap"><h2>Best times · ${lv}</h2>${topList(g.level, rank)}</div>
+      ${levelButtons()}
       <div class="row"><button class="btn primary" data-act="start">Play again</button><button class="btn" data-act="close">Done</button></div>
     </div>`;
     overlay.querySelector('[data-act="start"]').focus();
@@ -569,7 +649,7 @@
     const p = toYard(e);
     aim = p;
     if (phase !== 'play') return;
-    if (onPet(p) && g.team >= TEAM_MAX) { teamBlast(); return; }
+    if (onPet(p) && g.team >= teamMax()) { teamBlast(); return; }
     canvas.setPointerCapture(e.pointerId);
     firing = true;
     throwSnack(performance.now());
@@ -583,6 +663,7 @@
     const b = e.target.closest('[data-act]');
     if (!b) return;
     if (b.dataset.act === 'start') start();
+    else if (b.dataset.act === 'level') pickLevel(b.dataset.level);
     else if (b.dataset.act === 'close') api.command('closeGame');
   });
   document.addEventListener('keydown', (e) => {

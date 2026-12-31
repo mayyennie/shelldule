@@ -47,7 +47,10 @@
   const REPEATS = ['none', 'daily', 'weekdays', 'weekly', 'monthly'];
   const MODES = ['system', 'light', 'dark'];
   const MAX_FEEDS = 12;
-  const BLASTER_WAVES = 5; // Snack Blaster rounds
+  const BLASTER_WAVES = 5; // Snack Blaster rounds on Easy (older games always played Easy)
+  // Snack Blaster levels, and how many waves you clear on each to save the yard.
+  const BLASTER_LEVELS = { easy: 5, medium: 8, hard: 12 };
+  const BLASTER_TOP = 3; // best times kept for each level
   // Today's top 3: the few things that matter most today. A fresh pick every day.
   const TOP3_MAX = 3;
   const TOP3_KINDS = { todo: 'todos', deadline: 'deadlines' };
@@ -160,6 +163,7 @@
         nightOwl: 0, earlyBird: 0, daily: {},
         footballGames: 0, footballWins: 0, goals: 0, saves: 0,
         blasterGames: 0, blasterWins: 0, gloomsCheered: 0, blasterBest: 0,
+        blasterTimes: { easy: [], medium: [], hard: [] }, // your fastest wins on each level: [{ ms, day }]
         memoryGames: 0, memoryWins: 0, pairsFound: 0,
         top3Days: 0, stepsDone: 0,
         waterDays: 0, waterGoalDay: '', // days you reached your water goal, and the last one
@@ -181,6 +185,13 @@
     }
     if (def === null) return val === undefined ? null : val;
     return typeof val === typeof def ? val : def;
+  }
+  /** Your best Snack Blaster times on a level, fastest first (only tidy entries). */
+  function blasterTimes(s, level) {
+    const all = s && s.stats && isObj(s.stats.blasterTimes) ? s.stats.blasterTimes[level] : null;
+    return (Array.isArray(all) ? all : []).filter((e) => isObj(e) && Number.isFinite(e.ms) && e.ms > 0)
+      .map((e) => ({ ms: Math.round(e.ms), day: typeof e.day === 'string' ? e.day : '' }))
+      .sort((x, y) => x.ms - y.ms).slice(0, BLASTER_TOP);
   }
   /** How many companions you can have: the two you pick, plus the mystery friends your level has brought. */
   function petsAllowed(s) {
@@ -1009,14 +1020,25 @@
       c.fx.push({ type: 'football', goals, saves, result, xp, treats });
     },
     // Snack Blaster: you and your companion cheer up grumpy gloomies with snacks, wave by wave.
+    // Easy, Medium or Hard; a win on a level goes on its board of best times if it's one of your 3 fastest.
     'game/blaster'(s, a, c) {
-      const waves = int(a.waves, 0, BLASTER_WAVES, 0);
-      const cheered = int(a.cheered, 0, 500, 0);
-      const win = a.result === 'win' && waves >= BLASTER_WAVES;
+      const level = Object.keys(BLASTER_LEVELS).includes(a.level) ? a.level : 'easy';
+      const need = BLASTER_LEVELS[level];
+      const waves = int(a.waves, 0, need, 0);
+      const cheered = int(a.cheered, 0, 1000, 0);
+      const win = a.result === 'win' && waves >= need;
       s.stats.blasterGames++;
       s.stats.gloomsCheered += cheered;
       s.stats.blasterBest = Math.max(s.stats.blasterBest || 0, waves);
       if (win) s.stats.blasterWins++;
+      let rank = 0;
+      const ms = int(a.ms, 0, 6 * 3600000, 0);
+      if (win && ms > 0) {
+        const mine = { ms, day: c.today };
+        const list = blasterTimes(s, level).concat(mine).sort((x, y) => x.ms - y.ms).slice(0, BLASTER_TOP);
+        rank = list.indexOf(mine) + 1;
+        s.stats.blasterTimes = Object.assign({}, s.stats.blasterTimes, { [level]: list });
+      }
       cheer(s, 8, c);
       // Shares the daily play XP with the shootout.
       const px = s.pet.playXp.date === c.today ? s.pet.playXp : (s.pet.playXp = { date: c.today, xp: 0 });
@@ -1028,7 +1050,7 @@
         s.pet.lastBlasterPrize = c.today;
         treats = giveTreats(s, 1);
       }
-      c.fx.push({ type: 'blaster', waves, cheered, result: win ? 'win' : 'lose', xp, treats });
+      c.fx.push({ type: 'blaster', level, waves, cheered, result: win ? 'win' : 'lose', xp, treats, ms: win ? ms : 0, rank });
     },
     // Snack pairs: a memory game, taking turns with your companion. Play XP shares the daily cap;
     // the first win of the day also earns a treat.
@@ -1362,7 +1384,7 @@
   }
 
   return {
-    TAG_COLORS, HOTKEYS, LEADS, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
+    TAG_COLORS, HOTKEYS, LEADS, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
     TOP3_MAX, MAX_STEPS, STEP_MAX, top3For,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,
     tagOf, todosFor, upcomingDeadlines, activeOutfit, weekRecap,

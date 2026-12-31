@@ -4,6 +4,8 @@
 .field { width: 800px; aspect-ratio: 5 / 3; }
 #pitch { cursor: crosshair; touch-action: none; }
 .wave { font-family: var(--round); font-size: 15px; font-weight: 800; color: var(--accent-ink); }
+.score .left { font-size: 12px; font-weight: 700; color: var(--ink-2); }
+.score .big { min-width: 3.2ch; text-align: center; }
 .hearts { display: flex; gap: 3px; }
 .hearts i { width: 16px; height: 14px; background: var(--danger); clip-path: polygon(50% 100%, 0 40%, 0 15%, 15% 0, 35% 0, 50% 15%, 65% 0, 85% 0, 100% 15%, 100% 40%); }
 .hearts i.gone { background: var(--line-2); }
@@ -34,3 +36,31 @@
 #banner { white-space: nowrap; font-size: 36px; top: 22%; color: var(--accent-ink); text-shadow: 0 3px 0 var(--card), 0 0 14px var(--card); }
 #banner.good { color: var(--accent-ink); }
 #banner.bad { color: var(--danger); }
+
+/* Your 3 best times on this level, along the bottom. */
+.bests { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.bests ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.bests li { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; background: var(--card); border: 2px solid var(--line-2);
+  border-radius: 999px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bests li.none { color: var(--ink-2); }
+.bests li.new, .tops li.new { border-color: var(--accent); background: var(--soft); }
+/* 1st, 2nd and 3rd: gold, silver and bronze. */
+.bests i, .tops i { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font-style: normal; font-size: 11px; font-weight: 800; color: #4a3b47; }
+.m1 { background: #f6d36b; } .m2 { background: #d5d9e3; } .m3 { background: #e9b58e; }
+
+/* The start and end panels: pick a level, and see its best times. */
+.panel h2 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.tops-wrap { width: 100%; }
+.tops { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.tops li { display: grid; grid-template-columns: 18px auto 1fr; align-items: center; gap: 8px; padding: 3px 10px; border: 2px solid var(--line-2); border-radius: var(--r-sm); text-align: left; }
+.tops b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.tops span { justify-self: end; font-size: 12px; color: var(--ink-2); }
+.tops-none { font-size: 13px; }
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.level { display: grid; gap: 2px; padding: 7px 8px; cursor: pointer; font: inherit; color: var(--ink); text-align: center;
+  background: var(--card-2); border: 2px solid var(--line-2); border-radius: var(--r); box-shadow: var(--sunk); }
+.level b { font-size: 14px; }
+.level span { font-size: 11px; color: var(--ink-2); }
+.level:hover { border-color: var(--accent); }
+.level.on { background: var(--soft); border-color: var(--accent); box-shadow: none; }
+.panel { gap: 8px; padding: 14px 20px; }
