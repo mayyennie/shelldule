@@ -4,6 +4,7 @@
   const P = window.LCPlan;
   const G = window.LCGame;
   const A = window.LCActions;
+  const D = window.LCDays;
   const S = window.LCSprites;
   const { esc, icon } = window.UI;
 
@@ -200,7 +201,8 @@
     if (view.tab === 'welcome' && was !== 'welcome') view.wStep = 1;
     if (view.tab === 'settings' && anchor === 'calendars') view.setTab = 'calendars';
     if (view.tab === 'settings' && anchor === 'companion') view.setTab = 'pets';
-    if (view.tab === 'home' && (was !== 'home' || !home.started)) { home.started = true; yard.reset(greeting(), special()); tipNext(); askTop3(); }
+    if (view.tab === 'settings' && anchor === 'exams') view.setTab = 'plan';
+    if (view.tab === 'home' && (was !== 'home' || !home.started)) { home.started = true; yard.reset(...yardHello()); tipNext(); askTop3(); }
     else if (view.tab !== 'home') yard.coach(null);
     render();
     const target = anchor && document.getElementById(anchor);
@@ -696,6 +698,7 @@
     return `<div class="page-head">
         <div><h1>Deadline Dash</h1><div class="sub">Assignments, exams, reports: anything with a due date. ${esc(petName())} counts down for you.</div></div>
         <div class="grow"></div>
+        <button class="btn" data-go="settings" data-anchor="exams">${icon('book')} Exam dates</button>
         <button class="btn" data-a="dl-widget">${icon('pin')} ${st().showDeadlineWidget ? 'Hide from desktop' : 'Show on desktop'}</button>
         <button class="btn primary" data-a="new-deadline">${icon('plus')} Add deadline</button>
       </div>
@@ -909,6 +912,21 @@
         </div>
       </section>`;
   }
+  /** The study call: everyone studies with you, like a video call, with soft study sounds. */
+  function callCard() {
+    const s = st();
+    const pets = [s.activePet].concat(state.unlocked.pets.filter((p) => p !== s.activePet));
+    const running = state.focus.phase !== 'idle';
+    return `<section class="card pad call-card">
+        <h2>${icon('video')} Study call</h2>
+        <div class="call-faces" aria-hidden="true">${pets.map((p) => `<img src="${UI.petURL(state, 2, { pet: p })}" alt="">`).join('')}</div>
+        <p class="sub">${pets.length > 1 ? 'Everyone studies' : `${esc(petName())} studies`} with you, like a video call, with quiet pencil, keyboard and page sounds.</p>
+        <div class="call-row">
+          <button class="btn ${running ? 'primary' : ''}" data-a="open-call">${icon('video')} ${running ? 'Join the call' : 'Open the call'}</button>
+          <label class="mini"><input type="checkbox" class="check" data-set="studyCall" ${s.studyCall ? 'checked' : ''}> Open it when I press Start</label>
+        </div>
+      </section>`;
+  }
   function pageFocus() {
     const f = state.focus;
     const fs = st().focus;
@@ -938,6 +956,7 @@
           <p class="sub">Each finished session gives +15 XP and a treat.</p>
         </section>
         <div class="stack">
+          ${callCard()}
           ${studyCard()}
           <section class="card pad">
             <h2>${icon('bolt')} Your focus</h2>
@@ -1189,9 +1208,11 @@
       plan: () => `<section class="card pad"><h2>${icon('clock')} Planning</h2>
           ${row('Reminders', 'For to-dos with a time, and events from Google or calendar links. Events you make here each have their own, in the event.', `<select id="set-lead" data-set-num="reminderLead" data-reset="1">${A.LEADS.map((n) => `<option value="${n}" ${s.reminderLead === n ? 'selected' : ''}>${n ? `${n} min before` : 'When it starts'}</option>`).join('')}</select>`)}
           ${row('Week starts on', '', `<select id="set-week" data-set-num="weekStartsOn" data-reset="1"><option value="1" ${s.weekStartsOn === 1 ? 'selected' : ''}>Monday</option><option value="0" ${s.weekStartsOn === 0 ? 'selected' : ''}>Sunday</option></select>`)}
+          ${row('Weekend', 'For the weekend countdown. Kedah, Kelantan and Terengganu rest on Friday and Saturday.', `<select id="set-weekend" data-set-str="weekend" data-reset="1" aria-label="Weekend">${[['sat-sun', 'Saturday and Sunday'], ['fri-sat', 'Friday and Saturday']].map(([v, l]) => `<option value="${v}" ${s.weekend === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
           ${row('24-hour clock', '', sw('use24h', '24-hour clock'))}
           ${row('Quick add shortcut', `Try it from any app: <code>essay due fri 5pm #english</code>`, `<select id="set-hotkey" data-set-str="hotkey" data-reset="1" aria-label="Quick add shortcut, now ${keys}">${A.HOTKEYS.map((k) => `<option value="${k}" ${s.hotkey === k ? 'selected' : ''}>${esc(prettyKey(k))}</option>`).join('')}</select>`)}
         </section>
+        ${examCard()}
         <section class="card pad"><h2>${icon('book')} Subjects and projects</h2>
           <p class="sub">Colour-code classes or work projects. In quick add, use <code>#name</code>.</p>
           ${tags || ''}
@@ -1216,29 +1237,56 @@
   }
 
   const seatWord = () => (G.SEATS[st().seat] || G.SEATS.bench).short;
-  /** The public holiday on this day, if the user's country holidays are loaded. */
+  /** The public holiday on this day: built in for Singapore and Malaysia, downloaded for other countries. */
   function holidayOn(k) {
-    const h = state.holidays;
-    return h && h.region && h.region === state.settings.holidayRegion ? h.days[k] || '' : '';
+    return D.holidays(st(), state.holidays).days[k] || '';
   }
   function holidaysCard() {
     const s = state.settings;
     const h = state.holidays;
     const region = s.holidayRegion && s.holidayRegion !== 'none' ? s.holidayRegion : '';
+    const built = !!region && D.hasBuiltIn(region);
+    const ready = built || (!!region && h.region === region);
     const t = today();
-    const next = region && h.region === region ? Object.keys(h.days).filter((k) => k >= t).sort().slice(0, 3) : [];
-    let status = 'Shows days off in your week and plans. Free, no sign-in needed.';
-    if (region && h.error && h.region !== region) status = `<span class="chip danger">Couldn't load</span> ${esc(h.error)}`;
-    else if (region && h.region !== region) status = 'Loading holidays…';
-    else if (next.length) status = 'Next: ' + next.map((k) => `${esc(h.days[k])} (${esc(fmt(k, { weekday: false }))})`).join(', ');
-    const opts = Object.entries(P.HOLIDAY_REGIONS).sort((a, b) => a[1][0].localeCompare(b[1][0]))
+    const H = D.holidays(s, h);
+    const next = ready ? Object.keys(H.days).filter((k) => k >= t).sort().slice(0, 3) : [];
+    let status = 'Shows days off in your plans, and counts down to the next one. Free, no sign-in needed.';
+    if (region && !ready && h.error) status = `<span class="chip danger">Couldn't load</span> ${esc(h.error)}`;
+    else if (region && !ready) status = 'Loading holidays…';
+    else if (next.length) status = 'Next: ' + next.map((k) => `${esc(H.days[k])} (${esc(fmt(k, { weekday: false }))})`).join(', ');
+    // The browser version can't download holiday calendars: only the countries built in.
+    const web = api.platform === 'web';
+    const opts = Object.entries(P.HOLIDAY_REGIONS).filter(([code]) => !web || D.hasBuiltIn(code) || code === region)
+      .sort((a, b) => a[1][0].localeCompare(b[1][0]))
       .map(([code, [name]]) => `<option value="${code}" ${region === code ? 'selected' : ''}>${esc(name)}</option>`).join('');
+    const states = Object.entries(P.MY_STATES).map(([code, name]) => `<option value="${code}" ${s.holidayState === code ? 'selected' : ''}>${esc(name)}</option>`).join('');
     return `<section class="card pad"><h2>${icon('star')} Public holidays</h2>
       <div class="set-row"><div class="lbl"><b>Country</b><span>${status}</span></div>
         <select id="set-holidays" data-set-str="holidayRegion" aria-label="Country for public holidays">
           ${s.holidayRegion === null ? '<option value="" selected disabled>Choose your country</option>' : ''}
           <option value="none" ${s.holidayRegion === 'none' ? 'selected' : ''}>Don't show holidays</option>${opts}
         </select></div>
+      ${region === 'MY' ? `<div class="set-row"><div class="lbl"><b>State</b><span>Holidays differ by state.${s.holidayState ? '' : ' For now you see the ones all of Malaysia has.'}</span></div>
+        <select id="set-hstate" data-hstate="1" aria-label="Your state, for its public holidays">
+          <option value="" ${s.holidayState ? '' : 'selected'}>All of Malaysia</option>${states}
+        </select></div>` : ''}
+      ${built ? `<p class="sub">From the official list by ${esc(D.SOURCES[region])}. Dates for some festivals can still change.</p>` : ''}
+    </section>`;
+  }
+  /** Your exam period, for the countdown on the Pet Yard. */
+  function examCard() {
+    const ex = st().exam;
+    return `<section class="card pad" id="exams"><h2>${icon('book')} Exam season</h2>
+      <p class="sub">${esc(petName())} counts down to your exams. While they're on, you'll see which paper is next: add each paper as a deadline or event with exam, test or paper in its name, like “Chemistry paper 2”.</p>
+      <form class="exam-form" data-form="exam">
+        <div class="field-grid">
+          <label>Name<input id="exam-name" data-reset="1" value="${esc(ex.name)}" maxlength="40" placeholder="Exams" autocomplete="off"></label>
+          <label>First day<input type="date" id="exam-start" data-reset="1" value="${ex.start}"></label>
+          <label>Last day<input type="date" id="exam-end" data-reset="1" value="${ex.end}"></label>
+        </div>
+        <div class="set-btns"><button class="btn small primary">Save</button>${ex.start ? '<button type="button" class="btn small ghost" data-a="exam-clear">Clear</button>' : ''}<span class="sub exam-err" id="exam-err" role="alert"></span></div>
+      </form>
+      ${api.platform === 'web' ? '' : `<p class="sub">On the day: if your exam uses Safe Exam Browser, Shelldule hides by itself while it's open, and comes back after.</p>`}
     </section>`;
   }
 
@@ -1310,6 +1358,42 @@
     if (home.greetPart !== part) { home.greetPart = part; home.greetWord = G.greetingWord(h); }
     return G.greeting(new Date(), st().userName, st().birthday, home.greetWord);
   }
+  /**
+   * What your companion says when they come out: a birthday or holiday wish, good luck on a paper today,
+   * or excitement the day before the weekend or a holiday (with confetti). [line, special]
+   */
+  function yardHello() {
+    const sp = special();
+    if (sp) return [greeting(), sp];
+    const t = today();
+    const you = st().userName;
+    const ex = D.examChip(state, t, new Date().getHours() * 60 + new Date().getMinutes());
+    if (ex && ex.paper && ex.paper.date === t) return [`Good luck with ${ex.paper.title}${you ? `, ${you}` : ''}! You've got this.`, null];
+    const e = D.eve(t, st(), state.holidays);
+    if (e) return [D.eveLine(e, t, you), { id: 'eve' }];
+    return [greeting(), null];
+  }
+  // Countdowns to look forward to: exams (once you've set them), the weekend and the next public holiday.
+  const CD_ICON = { exam: 'book', weekend: 'sun', holiday: 'star' };
+  function cdTitle(c) {
+    if (c.id === 'weekend') return `${c.long ? 'Long weekend' : 'Weekend'}: ${fmt(c.date, { long: true })}`;
+    if (c.id === 'holiday') return `${c.name}: ${fmt(c.date, { long: true, year: true })}${c.mayChange ? '. The date may still change.' : ''}`;
+    const ex = st().exam;
+    const p = c.paper;
+    return `${p ? `${p.title}: ${fmt(p.date)}${p.time ? ` at ${UI.time(state, p.time)}` : ''}. ` : ''}${ex.name || 'Exams'}: ${fmt(ex.start)} to ${fmt(ex.end)}. Click to change.`;
+  }
+  function countdownRow() {
+    const now = new Date();
+    const list = D.countdowns(state, today(), now.getHours() * 60 + now.getMinutes());
+    if (!list.length) return '';
+    return `<ul class="cd-row" aria-label="Countdowns">${list.map((c) => {
+      const inner = `${icon(CD_ICON[c.id])}<span>${esc(c.text)}</span>`;
+      const cl = `cd cd-${c.id}${c.days === 0 ? ' now' : ''}`;
+      return `<li>${c.id === 'exam' ? `<button type="button" class="${cl}" data-go="settings" data-anchor="exams" title="${esc(cdTitle(c))}">${inner}</button>`
+        : `<span class="${cl}" title="${esc(cdTitle(c))}">${inner}</span>`}</li>`;
+    }).join('')}</ul>`;
+  }
+
   // The day at a glance: what you've already done, what's next, and what's still to come.
   function dayLines() {
     const t = today();
@@ -1511,6 +1595,7 @@
             <div class="sub">${esc(fmt(t, { long: true, year: true }))}${holidayOn(t) ? ` · <span class="hol-text">${icon('star')}${esc(holidayOn(t))}</span>` : ''}</div>
             <h1>${esc(greeting())}</h1>
             ${dayLines()}
+            ${countdownRow()}
             ${s.userName ? '' : `<form class="inline-form tight" data-form="username">
               <input id="home-name" maxlength="30" placeholder="What should ${esc(petName())} call you?" aria-label="Your name" autocomplete="off">
               <button class="btn small">Save</button></form>`}
@@ -2305,7 +2390,11 @@
       }
       case 'edit-habit': { const h = find(state.habits); if (h) openHabit(h); break; }
       case 'del-habit': { const h = find(state.habits); if (h && (await confirmDelete(h.name))) act({ type: 'habit/delete', id }); break; }
-      case 'focus-start': act({ type: 'focus/start' }); break;
+      case 'focus-start':
+        act({ type: 'focus/start' });
+        if (st().studyCall) api.command('openCall');
+        break;
+      case 'open-call': api.command('openCall'); break;
       case 'focus-pause': act({ type: 'focus/pause' }); break;
       case 'focus-resume': act({ type: 'focus/resume' }); break;
       case 'focus-skip': act({ type: 'focus/skip' }); break;
@@ -2518,6 +2607,7 @@
         if (t && (await choose(`Delete “${t.name}”? Things tagged with it stay, without a subject.`, [{ label: 'Delete', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]))) act({ type: 'tag/delete', id });
         break;
       }
+      case 'exam-clear': act({ type: 'settings/update', patch: { exam: { name: '', start: '', end: '' } } }); break;
       case 'data-folder': api.command('openDataFolder'); break;
       case 'quit': api.command('quit'); break;
       case 'finish-welcome': await finishWelcome(); break;
@@ -2579,6 +2669,14 @@
     else if (d.set) act({ type: 'settings/update', patch: { [d.set]: el.checked } });
     else if (d.setNum) act({ type: 'settings/update', patch: { [d.setNum]: Number(el.value) } });
     else if (d.setStr) act({ type: 'settings/update', patch: { [d.setStr]: el.value } });
+    else if (d.hstate) {
+      // Kedah, Kelantan and Terengganu rest on Friday and Saturday: picking one of them brings its weekend along.
+      const code = el.value;
+      const was = st().weekend;
+      const weekend = P.FRI_SAT_STATES.includes(code) ? 'fri-sat' : code ? 'sat-sun' : was;
+      act({ type: 'settings/update', patch: { holidayState: code, weekend } });
+      if (weekend !== was) toast(`Your weekend is now ${weekend === 'fri-sat' ? 'Friday and Saturday' : 'Saturday and Sunday'}. You can change it in Settings, Planning.`);
+    }
     else if (d.focus) act({ type: 'settings/update', patch: { focus: { [d.focus]: Number(el.value) } } });
     else if (d.water) { if (el.value !== '') act({ type: 'settings/update', patch: { water: { [d.water]: Number(el.value) } } }); else render(); }
     else if (d.nudge) act({ type: 'settings/update', patch: { nudges: { [d.nudge]: el.value } } });
@@ -2763,6 +2861,17 @@
         break;
       }
       case 'w-you': await finishWelcome(); break;
+      case 'exam': {
+        const exam = { name: value('exam-name'), start: value('exam-start'), end: value('exam-end') };
+        const err = document.getElementById('exam-err');
+        if (!exam.start || !exam.end) { err.textContent = 'Pick the first and last day.'; return; }
+        const [a, b] = exam.start <= exam.end ? [exam.start, exam.end] : [exam.end, exam.start];
+        if (P.daysBetween(a, b) >= A.EXAM_DAYS) { err.textContent = `That's longer than ${A.EXAM_DAYS} days. Pick a shorter time.`; return; }
+        err.textContent = '';
+        await act({ type: 'settings/update', patch: { exam } });
+        toast(`Saved. ${petName()} is counting down with you!`);
+        break;
+      }
       case 'feed': {
         const url = value('feed-url');
         if (!url) return;

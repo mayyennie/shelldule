@@ -514,6 +514,15 @@
     PH: ['Philippines', 'philippines'], SG: ['Singapore', 'singapore'], KR: ['South Korea', 'south_korea'], ES: ['Spain', 'spain'],
     TW: ['Taiwan', 'taiwan'], GB: ['United Kingdom', 'uk'], US: ['United States', 'usa'], VN: ['Vietnam', 'vietnamese'],
   };
+  // Malaysia's holidays differ by state. Codes for the states and federal territories.
+  const MY_STATES = {
+    JHR: 'Johor', KDH: 'Kedah', KTN: 'Kelantan', KUL: 'Kuala Lumpur', LBN: 'Labuan', MLK: 'Melaka',
+    NSN: 'Negeri Sembilan', PHG: 'Pahang', PNG: 'Penang', PRK: 'Perak', PLS: 'Perlis', PJY: 'Putrajaya',
+    SBH: 'Sabah', SWK: 'Sarawak', SGR: 'Selangor', TRG: 'Terengganu',
+  };
+  // Your weekend (day numbers, Sunday is 0). Kedah, Kelantan and Terengganu rest on Friday and Saturday.
+  const WEEKENDS = { 'sat-sun': [6, 0], 'fri-sat': [5, 6] };
+  const FRI_SAT_STATES = ['KDH', 'KTN', 'TRG'];
   function holidayUrl(code) {
     const r = HOLIDAY_REGIONS[code];
     return r ? `https://calendar.google.com/calendar/ical/en.${r[1]}%23holiday%40group.v.calendar.google.com/public/basic.ics` : null;
@@ -535,7 +544,7 @@
   }
 
   return {
-    DAY_SHORT, DAY_LONG, MONTH_SHORT, HOLIDAY_REGIONS, holidayUrl, guessRegion, parseHolidays,
+    DAY_SHORT, DAY_LONG, MONTH_SHORT, HOLIDAY_REGIONS, MY_STATES, WEEKENDS, FRI_SAT_STATES, holidayUrl, guessRegion, parseHolidays,
     pad, dateKey, parseKey, isKey, isTime, addDays, daysBetween, weekday, startOfWeek, recapWeek,
     toMinutes, fromMinutes, atTime, nowTime, formatTime, formatDate, relativeDay, countdown,
     occursOn, eventsOn, describeRepeat,

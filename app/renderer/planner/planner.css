@@ -294,6 +294,11 @@ html[data-mode='dark'] .mood-pop { box-shadow: var(--glow); }
 .study-pick:hover { border-color: var(--accent); }
 .study-pick.on { background: var(--soft); color: var(--ink); box-shadow: var(--sunk), 0 0 0 2px var(--accent); }
 .study-card:not(.on) .study-picks { opacity: .55; }
+.call-card .sub { margin: 4px 0 12px; }
+.call-faces { display: flex; gap: 4px; margin-top: 2px; }
+.call-faces img { width: 40px; height: 45px; image-rendering: pixelated; background: var(--soft); border: 2px solid var(--line-2); }
+.call-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.call-row .mini { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); font-weight: 600; cursor: pointer; }
 /* Reminders and meal check-ins: two cards under your habits. */
 .checkins { align-items: stretch; }
 .nudge-box { display: grid; gap: 10px; align-content: start; }
@@ -1123,3 +1128,19 @@ html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
   .md-more { font-size: 10px; padding: 0; }
   .md-more .long { display: none; }
 }
+
+/* Countdowns: the weekend, the next public holiday and exam season */
+.cd-row { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.cd-row li { display: flex; min-width: 0; max-width: 100%; }
+.cd { display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 3px 10px 3px 8px; font: inherit; font-size: 12.5px; font-weight: 700;
+  border: 2px solid color-mix(in srgb, var(--c) 45%, var(--card)); background: color-mix(in srgb, var(--c) 14%, var(--card)); color: var(--ink); border-radius: var(--r-pill); }
+.cd span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd svg { width: 14px; height: 14px; flex: none; color: var(--c); }
+.cd-weekend { --c: var(--ok); }
+.cd-holiday { --c: var(--warn); }
+.cd-exam { --c: var(--accent-ink); }
+button.cd { cursor: pointer; }
+button.cd:hover { background: color-mix(in srgb, var(--c) 24%, var(--card)); }
+.cd.now { background: color-mix(in srgb, var(--c) 26%, var(--card)); border-color: var(--c); }
+.exam-form .set-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.exam-err { color: var(--danger); font-weight: 700; }

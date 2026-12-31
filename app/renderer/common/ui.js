@@ -22,12 +22,12 @@
     return url;
   }
 
-  /** Picture of a companion. opts: { pet, design, outfit, eyes, mouth, pose, prop, propFrame } */
+  /** Picture of a companion. opts: { pet, design, outfit, eyes, mouth, pose, look, prop, propFrame } */
   function petURL(state, scale, opts = {}) {
     const pet = opts.pet || state.settings.activePet;
     const design = opts.design || state.settings.petDesigns[pet];
     const outfit = opts.outfit || A.activeOutfit(state, pet);
-    const o = { pet, design, outfit, eyes: opts.eyes || 'open', mouth: opts.mouth, pose: opts.pose, prop: opts.prop || '', propFrame: opts.propFrame || 0 };
+    const o = { pet, design, outfit, eyes: opts.eyes || 'open', mouth: opts.mouth, pose: opts.pose, look: opts.look || 0, prop: opts.prop || '', propFrame: opts.propFrame || 0 };
     return gridURL('pet:' + JSON.stringify(o), () => S.compose(o), scale);
   }
   function iconURL(kind, id, scale) {
@@ -92,6 +92,11 @@
     panel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4 4 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+    sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    sliders: '<path d="M5 4v6M5 14v6M12 4v3M12 11v9M19 4v9M19 17v3M3 10h4M10 7h4M17 13h4"/>',
+    phone: '<path d="M4.5 13.5c4.5-3.4 10.5-3.4 15 0l-1.6 2.8-3.2-1.1v-2.4a8.5 8.5 0 0 0-5.4 0v2.4l-3.2 1.1z"/>',
+    video: '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10.5l5-3v9l-5-3"/>',
   };
 
   // Arrows are drawn as crisp pixel chevrons, to match the pixel pets.

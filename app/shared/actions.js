@@ -42,6 +42,9 @@
   /** 1250 → "1,250 ml" */
   const mlText = (n) => `${Math.round(Number(n) || 0).toLocaleString('en-US')} ml`;
   const STUDY_PROPS = ['laptop', 'book'];
+  // The study call's sounds: which ones play, and how loud (0-100). They start quiet.
+  const CALL_SOUNDS = { on: true, volume: 30, pencil: true, keys: true, pages: true };
+  const CALL_SOUND_KINDS = ['pencil', 'keys', 'pages'];
   // How small and how big the floating focus timer can be.
   const TIMER_MIN = { w: 200, h: 136 };
   const TIMER_MAX = { w: 640, h: 460 };
@@ -86,6 +89,8 @@
         toy: 'ball', // the toy out in the yard (and on the desktop)
         studyProp: 'laptop', // what your companion studies with: 'laptop' or 'book'
         studyMode: false, // keep studying without the focus timer (in class, at the library)
+        studyCall: true, // Start in the Focus Nook opens the study call, where everyone studies with you
+        callSounds: Object.assign({}, CALL_SOUNDS),
         petNames: names,
         petDesigns: designs,
         petSize: 4,
@@ -104,6 +109,9 @@
         userName: '',
         birthday: '',
         holidayRegion: null, // a country code like 'SG', 'none' when turned off, null until set
+        holidayState: '', // in Malaysia, your state (holidays differ): a code like 'SGR', or '' for the nationwide ones
+        weekend: 'sat-sun', // or 'fri-sat' (Kedah, Kelantan and Terengganu)
+        exam: { name: '', start: '', end: '' }, // your exam period, for the countdown
         homeTipsDone: false,
         waterHabit: false, // the Drink water habit was set up (once: delete it and it stays gone)
         recapSeen: '', // the last week whose recap you've seen (its first day)
@@ -291,8 +299,13 @@
     for (const m of MEALS) if (!Plan.isTime(s.settings.meals[m])) s.settings.meals[m] = MEAL_TIMES[m];
     if (!STUDY_PROPS.includes(s.settings.studyProp)) s.settings.studyProp = 'laptop';
     s.settings.studyMode = !!s.settings.studyMode;
+    s.settings.studyCall = s.settings.studyCall !== false;
+    s.settings.callSounds = cleanCallSounds(s.settings.callSounds);
     const hs = s.settings.holidayRegion;
     if (hs !== null && hs !== 'none' && !Plan.HOLIDAY_REGIONS[hs]) s.settings.holidayRegion = null;
+    if (!Plan.MY_STATES[s.settings.holidayState]) s.settings.holidayState = '';
+    if (!Plan.WEEKENDS[s.settings.weekend]) s.settings.weekend = 'sat-sun';
+    s.settings.exam = cleanExam(s.settings.exam) || { name: '', start: '', end: '' };
     s.holidays = cleanHolidays(s.holidays);
     s.google = cleanGoogle(s.google, s.tags);
     s.top3 = cleanTop3(s.top3);
@@ -317,6 +330,19 @@
       if (n && out.length < MAX_NUDGES && !out.some((x) => x.id === n.id)) out.push(n);
     }
     return out;
+  }
+  const EXAM_DAYS = 120; // an exam period is at most this long
+  /** An exam period: a name and its first and last day. Empty dates clear it. null if it doesn't make sense. */
+  function cleanExam(e) {
+    if (!isObj(e)) return null;
+    const name = str(e.name, 40);
+    if (!e.start && !e.end) return { name, start: '', end: '' };
+    let start = Plan.isKey(e.start) ? e.start : '';
+    let end = Plan.isKey(e.end) ? e.end : '';
+    if (!start || !end) return null;
+    if (end < start) [start, end] = [end, start];
+    if (Plan.daysBetween(start, end) >= EXAM_DAYS) return null;
+    return { name, start, end };
   }
   function cleanHolidays(h) {
     const out = { region: '', days: {}, at: 0, error: '' };
@@ -1140,7 +1166,8 @@
     'settings/update'(s, a) {
       const p = isObj(a.patch) ? a.patch : {};
       const st = s.settings;
-      for (const k of ['showPet', 'showTodoWidget', 'todoOnTop', 'showDeadlineWidget', 'deadlineOnTop', 'startAtLogin', 'use24h', 'onboarded', 'sidebarCollapsed', 'showTimer', 'studyMode']) if (k in p) st[k] = !!p[k];
+      for (const k of ['showPet', 'showTodoWidget', 'todoOnTop', 'showDeadlineWidget', 'deadlineOnTop', 'startAtLogin', 'use24h', 'onboarded', 'sidebarCollapsed', 'showTimer', 'studyMode', 'studyCall']) if (k in p) st[k] = !!p[k];
+      if (isObj(p.callSounds)) st.callSounds = cleanCallSounds(Object.assign({}, st.callSounds, p.callSounds));
       if ('studyProp' in p && STUDY_PROPS.includes(p.studyProp)) st.studyProp = p.studyProp;
       if ('mode' in p && MODES.includes(p.mode)) st.mode = p.mode;
       if ('userName' in p) st.userName = str(p.userName, 30);
@@ -1152,6 +1179,9 @@
       if ('seat' in p && s.unlocked.seats.includes(p.seat)) st.seat = p.seat;
       if ('toy' in p && s.unlocked.toys.includes(p.toy)) st.toy = p.toy;
       if ('holidayRegion' in p && (p.holidayRegion === 'none' || Plan.HOLIDAY_REGIONS[p.holidayRegion])) st.holidayRegion = p.holidayRegion;
+      if ('holidayState' in p && (p.holidayState === '' || Plan.MY_STATES[p.holidayState])) st.holidayState = p.holidayState;
+      if ('weekend' in p && Plan.WEEKENDS[p.weekend]) st.weekend = p.weekend;
+      if ('exam' in p) { const e = cleanExam(p.exam); if (e) st.exam = e; }
       if ('deadlineMode' in p) st.deadlineMode = p.deadlineMode === 'todos' ? 'todos' : 'deadlines';
       if ('petSize' in p) st.petSize = int(p.petSize, 2, 6, 4);
       if ('weekStartsOn' in p) st.weekStartsOn = Number(p.weekStartsOn) === 0 ? 0 : 1;
@@ -1449,6 +1479,14 @@
     return { head: fit.head || null, face: fit.face || null, neck: fit.neck || null };
   }
 
+  /** The study call's sound mixer: on/off for each sound, and a volume from 0 to 100. */
+  function cleanCallSounds(v) {
+    const c = isObj(v) ? v : {};
+    const out = { on: 'on' in c ? !!c.on : true, volume: int(c.volume, 0, 100, CALL_SOUNDS.volume) };
+    for (const k of CALL_SOUND_KINDS) out[k] = k in c ? !!c[k] : true;
+    return out;
+  }
+
   /**
    * Study mode: your companion studies with you ('laptop' or 'book') on the desktop and by the focus timer.
    * It has its own switch and counts no focus time. Returns '' when it's off.
@@ -1458,8 +1496,8 @@
   }
 
   return {
-    TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
-    TOP3_MAX, MAX_STEPS, STEP_MAX, top3For,
+    TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, CALL_SOUNDS, CALL_SOUND_KINDS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
+    TOP3_MAX, MAX_STEPS, STEP_MAX, top3For, EXAM_DAYS,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,
     tagOf, todosFor, upcomingDeadlines, activeOutfit, weekRecap,
   };

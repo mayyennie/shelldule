@@ -727,12 +727,43 @@
         ['...............qqqq.............', '..............qxxxxq............', '........qqqqqqqxxxxqqqqq........', '.......qxxxxxxqxxxxxxxxxq.......', '......qBBBBBBBBqqBBBBBBBBq......', '....ooqbbbBBBBBSSBBttttBBqoo....', '...oppoBBBBBBBBSSBBttttBBoppo...', '...oPPoBBBBBBBBSSBBByyBBBoPPo...', '......qBBBBBBBBSSBBBBBBBBq......', '......qqqqqqqqqqqqqqqqqqqq......', '.nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.', '.nwwwwwwwwwwwwwwwwwwwwwwwwwwwwn.', '.nWWWWWWWWWWWWWWWWWWWWWWWWWWWWn.'],
       ],
     },
+    // Call-only props (the study call): paws tapping a laptop, writing on a pad, reading, a warm drink on breaks.
+    // Their desks reach the picture's edges, so the call can carry the desk on across the tile.
+    typing: {
+      pal: { k: '#4a4466', L: '#d5cff2', h: '#f0ecff', d: '#b8aee0', g: '#8fd49a', G: '#5aa36b', n: '#8a5a3a', w: '#f2cf9c', W: '#d9a46c' },
+      frames: [
+        ['.......kkkkkkkkkkkkkkkkkk.......', '.......khhhhLLLLLLLLLLLdk.......', '.......khhLLLLLggLLLLLLdk.......', '.......kLLLLLgGggGgLLLLdk.......', '....oo.kLLLLLggGGggLLLLdk.......', '...oppokLLLLLLGLLGLLLLLdk.oo....', '...oPPokLLLLLLLLLLLLLLLdkoppo...', '......kkkkkkkkkkkkkkkkkkkoPPo...', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+        ['.......kkkkkkkkkkkkkkkkkk.......', '.......khhhhLLLLLLLLLLLdk.......', '.......khhLLLLLggLLLLLLdk.......', '.......kLLLLLgGggGgLLLLdk.......', '.......kLLLLLggGGggLLLLdk.oo....', '....oo.kLLLLLLGLLGLLLLLdkoppo...', '...oppokLLLLLLLLLLLLLLLdkoPPo...', '...oPPokkkkkkkkkkkkkkkkkkk......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+      ],
+    },
+    notes: {
+      pal: { q: '#4a4466', x: '#fffaf0', s: '#8a8aa6', l: '#bcd3f0', i: '#5b6fa8', k: '#4a4466', t: '#f2cf9c', y: '#ffd76e', Y: '#e0a63a', e: '#ff9fb2', n: '#8a5a3a', w: '#f2cf9c', W: '#d9a46c' },
+      frames: [
+        ['...................ee...........', '..................yY............', '.................yY.............', '.....ooqqsqsqsqooYqsqsqqq.......', '....oppoxliilioppoliilixq.......', '....oPPoxllllloPPolllllxq.......', '.......qxxiixkxxxxxxxxxxq.......', '.......qqqqqqqqqqqqqqqqqq.......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+        ['......................ee........', '.....................yY.........', '..................ooyY..........', '.....ooqqsqsqsqsqopposqqq.......', '....oppoxliiliilioPPolixq.......', '....oPPoxlllllllltlllllxq.......', '.......qxxiixiixkxxxxxxxq.......', '.......qqqqqqqqqqqqqqqqqq.......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+        ['.........................ee.....', '........................yY......', '.......................yY.......', '.....ooqqsqsqsqsqsqsqooYq.......', '....oppoxliiliiliilioppoq.......', '....oPPoxllllllllllloPPoq.......', '.......qxxiixiixiixkxxxxq.......', '.......qqqqqqqqqqqqqqqqqq.......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+      ],
+    },
+    mug: {
+      pal: { q: '#5b3f3a', M: '#ff9fb2', m: '#ffd0da', c: '#8a5a3a', h: '#fffaf0', S: '#cfd8ea', n: '#8a5a3a', w: '#f2cf9c', W: '#d9a46c' },
+      frames: [
+        ['...............S.S..............', '..............S...S.............', '...............S................', '............qqqqqqqq............', '............qccccccq............', '..........ooqmMhMhMqoo..........', '.........oppomMhhhMoppo.........', '.........oPPomMMhMMoPPo.........', '............qqqqqqqq............', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+        ['..............S.................', '...............S..S.............', '..............S..S..............', '............qqqqqqqq............', '............qccccccq............', '..........ooqmMhMhMqoo..........', '.........oppomMhhhMoppo.........', '.........oPPomMMhMMoPPo.........', '............qqqqqqqq............', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+      ],
+    },
+    reading: {
+      pal: { q: '#2f5f6e', B: '#8fd0e0', b: '#c9eef6', S: '#5aa8bd', t: '#fff1c9', y: '#ffd76e', x: '#fffaf0', n: '#8a5a3a', w: '#f2cf9c', W: '#d9a46c' },
+      frames: [
+        ['................................', '................................', '........qqqqqq....qqqqqq........', '.......qxxxxxxq..qxxxxxxq.......', '......qBBBBBBBBqqBBBBBBBBq......', '....ooqbbbBBBBBSSBBttttBBqoo....', '...oppoBBBBBBBBSSBBttttBBoppo...', '...oPPoBBBBBBBBSSBBByyBBBoPPo...', '......qBBBBBBBBSSBBBBBBBBq......', '......qqqqqqqqqqqqqqqqqqqq......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+        ['...............qqqq.............', '..............qxxxxq............', '........qqqqqqqxxxxqqqqq........', '.......qxxxxxxqxxxxxxxxxq.......', '......qBBBBBBBBqqBBBBBBBBq......', '....ooqbbbBBBBBSSBBttttBBqoo....', '...oppoBBBBBBBBSSBBttttBBoppo...', '...oPPoBBBBBBBBSSBBByyBBBoPPo...', '......qBBBBBBBBSSBBBBBBBBq......', '......qqqqqqqqqqqqqqqqqqqq......', 'nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW'],
+      ],
+    },
   };
-  const PROPS = Object.keys(PROP_ART);
+  const PROPS = ['laptop', 'book']; // the ones you can pick; the rest are for the study call
 
   /**
    * Compose a full pet picture.
-   * opts: { pet, design, pose: 'idle'|'paw', eyes, mouth, blush: true, look: -1|0|1, outfit: {head, face, neck}, prop: 'laptop'|'book', propFrame }
+   * opts: { pet, design, pose: 'idle'|'paw', eyes, mouth, blush: true, look: -1|0|1, outfit: {head, face, neck}, prop: 'laptop'|'book'|'typing'|'notes'|'reading'|'mug', propFrame }
    */
   function compose(opts) {
     const pet = DESIGNS[opts.pet] ? opts.pet : 'cat';
