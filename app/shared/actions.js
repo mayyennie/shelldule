@@ -8,15 +8,17 @@
   const isNode = typeof module === 'object' && module.exports;
   const Plan = isNode ? require('./plan.js') : root.LCPlan;
   const Game = isNode ? require('./game.js') : root.LCGame;
-  const mod = factory(Plan, Game);
+  const GCal = isNode ? require('./gcal.js') : root.LCGCal;
+  const mod = factory(Plan, Game, GCal);
   if (isNode) module.exports = mod;
   else root.LCActions = mod;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Plan, Game) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Plan, Game, GCal) {
   'use strict';
 
   const TAG_COLORS = ['#ffb3c8', '#a8e6cf', '#c3b2ff', '#ffd3a1', '#9fd3ff', '#ffe27a', '#ffb7a1', '#c8ec9f'];
   const HOTKEYS = ['CommandOrControl+Shift+Space', 'CommandOrControl+Alt+Space', 'CommandOrControl+Shift+K', 'Alt+Shift+A'];
   const LEADS = [0, 5, 10, 15, 30, 60];
+  const EVENT_LEAD = 15; // new events remind you this many minutes before; each event can have its own
   // Gentle reminders from the desktop pet, each on its own timer. These five are ready-made; you can add your own too.
   const NUDGES = ['water', 'stretch', 'eyes', 'posture', 'walk'];
   const NUDGE_EVERY = { water: 60, stretch: 60, eyes: 30, posture: 45, walk: 120 };
@@ -121,6 +123,8 @@
       },
       tags: [],
       feeds: [],
+      // Two-way sync with your main Google Calendar. The sign-in itself is kept by the main process, encrypted, never here.
+      google: { connected: false, remember: true, calendar: '', tagId: null, syncToken: '', fullAt: 0, lastSync: 0, error: '', needsSignin: false, deletes: [] },
       holidays: { region: '', days: {}, at: 0, error: '' }, // public holidays, from a free Google calendar
       events: [],
       todos: [],
@@ -290,6 +294,7 @@
     const hs = s.settings.holidayRegion;
     if (hs !== null && hs !== 'none' && !Plan.HOLIDAY_REGIONS[hs]) s.settings.holidayRegion = null;
     s.holidays = cleanHolidays(s.holidays);
+    s.google = cleanGoogle(s.google, s.tags);
     s.top3 = cleanTop3(s.top3);
     for (const list of [s.todos, s.deadlines]) for (const x of list) if (isObj(x) && 'steps' in x) x.steps = cleanSteps(x.steps);
     for (const p of Game.PET_ORDER) if (!canWear(s, p, s.settings.petDesigns[p])) s.settings.petDesigns[p] = Game.PET_DESIGNS[p][0];
@@ -324,6 +329,13 @@
       if (n >= 1500) break;
       if (Plan.isKey(k) && typeof v === 'string' && v.trim()) { out.days[k] = str(v, 120); n++; }
     }
+    return out;
+  }
+  function cleanGoogle(g, tags) {
+    const out = { connected: !!g.connected, remember: g.remember !== false, calendar: str(g.calendar, 120), tagId: null, syncToken: typeof g.syncToken === 'string' ? g.syncToken.slice(0, 2000) : '',
+      fullAt: Number(g.fullAt) || 0, lastSync: Number(g.lastSync) || 0, error: str(g.error, 200), needsSignin: !!g.needsSignin, deletes: [] };
+    out.tagId = g.tagId && tags.some((t) => t.id === g.tagId) ? g.tagId : null;
+    out.deletes = (Array.isArray(g.deletes) ? g.deletes : []).filter((x) => typeof x === 'string' && x).slice(-GCal.MAX_DELETES);
     return out;
   }
   function cleanTop3(t) {
@@ -369,13 +381,15 @@
     if ('end' in src) e.end = Plan.isTime(src.end) ? src.end : null;
     if ('tagId' in src) e.tagId = src.tagId ? String(src.tagId) : null;
     if ('remind' in src) e.remind = src.remind !== false;
+    // Minutes before it starts that the pet reminds you. null: the Reminders setting decides.
+    if ('lead' in src) e.lead = src.lead !== null && src.lead !== '' && LEADS.includes(Number(src.lead)) ? Number(src.lead) : null;
     if ('focus' in src) e.focus = !!src.focus; // study with the focus timer
     if ('location' in src) e.location = str(src.location, 120);
     if ('notes' in src) e.notes = String(src.notes || '').slice(0, 2000);
     if ('repeat' in src) e.repeat = cleanRepeat(src.repeat);
     if ('exceptions' in src) e.exceptions = (src.exceptions || []).filter(Plan.isKey).slice(0, 1000);
     if ('uid' in src) e.uid = src.uid ? String(src.uid).slice(0, 300) : null;
-    if ('source' in src) e.source = src.source === 'ics' || src.source === 'feed' ? src.source : null;
+    if ('source' in src) e.source = ['ics', 'feed', 'google'].includes(src.source) ? src.source : null;
     if (!e.title || !Plan.isKey(e.date)) return null;
     if (e.allDay || !e.start) {
       e.allDay = true;
@@ -639,6 +653,7 @@
     const e = cleanEvent(src);
     if (!e) return null;
     e.id = uid();
+    e.updated = c.nowMs; // when it last changed here, for two-way sync
     s.events.push(e);
     const planned = s.stats.plannedDates;
     if (!planned.includes(e.date)) {
@@ -713,22 +728,36 @@
     f.error = null;
   }
 
+  /** Marks an event as changed here, so it's sent to Google. */
+  function changedHere(e, c) {
+    e.updated = c.nowMs;
+    e.dirty = true;
+    e.gSkip = false;
+  }
+
   // ---------- the actions ----------
   const H = {
     'event/add'(s, a, c) { addEvent(s, a.event, c); },
-    'event/update'(s, a) {
+    'event/update'(s, a, c) {
       const i = s.events.findIndex((e) => e.id === a.id);
       if (i < 0) return;
       const e = cleanEvent(a.patch, s.events[i]);
-      if (e) s.events[i] = e;
+      if (!e) return;
+      if (GCal.syncedChange(s.events[i], e)) changedHere(e, c);
+      s.events[i] = e;
     },
-    'event/delete'(s, a) {
+    'event/delete'(s, a, c) {
       const e = byId(s.events, a.id);
       if (!e) return;
       if (a.scope === 'one' && e.repeat && e.repeat.type !== 'none' && Plan.isKey(a.date)) {
-        if (!e.exceptions.includes(a.date)) e.exceptions.push(a.date);
+        if (!e.exceptions.includes(a.date)) { e.exceptions.push(a.date); changedHere(e, c); }
       } else {
         s.events = s.events.filter((x) => x.id !== a.id);
+        if (e.gid) {
+          // Gone from Google too. A repeating event's changed days go with it.
+          if (!s.google.deletes.includes(e.gid)) s.google.deletes = s.google.deletes.concat(e.gid).slice(-GCal.MAX_DELETES);
+          if (GCal.isRepeating(e)) s.events = s.events.filter((x) => x.gSeries !== e.gid);
+        }
       }
     },
 
@@ -844,6 +873,7 @@
     'tag/delete'(s, a) {
       s.tags = s.tags.filter((t) => t.id !== a.id);
       for (const list of [s.events, s.todos, s.deadlines]) list.forEach((x) => { if (x.tagId === a.id) x.tagId = null; });
+      if (s.google.tagId === a.id) s.google.tagId = null;
     },
 
     // Reminders: add a ready-made one or your own, change how often, or take one away.
@@ -1209,7 +1239,7 @@
       const tag = p.tag ? addTag(s, p.tag) : null;
       const tagId = tag ? tag.id : null;
       if (p.kind === 'event') {
-        addEvent(s, { title: p.title, date: p.date, start: p.time, end: p.end, allDay: p.allDay, repeat: p.repeat || { type: 'none' }, tagId, remind: true }, c);
+        addEvent(s, { title: p.title, date: p.date, start: p.time, end: p.end, allDay: p.allDay, repeat: p.repeat || { type: 'none' }, tagId, remind: true, lead: EVENT_LEAD }, c);
       } else if (p.kind === 'deadline') {
         H['deadline/add'](s, { deadline: { title: p.title, date: p.date, time: p.time, priority: p.priority, tagId } }, c);
       } else {
@@ -1245,6 +1275,46 @@
     'system/holidays'(s, a, c) {
       if (a.error) { s.holidays.error = str(a.error, 160); return; } // try again on the next sync
       s.holidays = cleanHolidays({ region: a.region, days: a.days, at: c.nowMs, error: '' });
+    },
+
+    // Google Calendar. Signing in and out happens in the main process, which then reports here.
+    'google/update'(s, a) {
+      if (!('tagId' in a)) return;
+      const g = s.google;
+      g.tagId = a.tagId && s.tags.some((t) => t.id === a.tagId) ? a.tagId : null;
+      s.events.forEach((e) => { if (e.source === 'google') e.tagId = g.tagId; });
+    },
+    'system/gcal-connected'(s, a) {
+      Object.assign(s.google, { connected: true, error: '', needsSignin: false, syncToken: '', fullAt: 0 });
+      if ('remember' in a) s.google.remember = a.remember !== false;
+      if ('calendar' in a) s.google.calendar = str(a.calendar, 120);
+    },
+    'system/gcal-remember'(s, a) {
+      s.google.remember = !!a.on;
+    },
+    'system/gcal-pulled'(s, a, c) {
+      const g = s.google;
+      if (!g.connected) return;
+      // Signed in again with a different Google account: the old account's events leave, events made here stay.
+      if (a.full && a.calendar && g.calendar && str(a.calendar, 120) !== g.calendar) GCal.unlinkAll(s);
+      if (a.calendar) g.calendar = str(a.calendar, 120);
+      if (typeof a.syncToken === 'string') g.syncToken = a.syncToken.slice(0, 2000);
+      if (a.full && a.complete) g.fullAt = c.nowMs;
+      GCal.applyPull(s, a, c, { uid, clean: cleanEvent }); // may ask for a fresh full pull next time
+    },
+    'system/gcal-pushed'(s, a) {
+      if (s.google.connected) GCal.applyPushed(s, a.results);
+    },
+    'system/gcal-status'(s, a, c) {
+      const g = s.google;
+      if (!g.connected) return;
+      g.error = str(a.error, 200);
+      g.needsSignin = !!a.signin;
+      if (!a.error) g.lastSync = c.nowMs;
+    },
+    'system/gcal-disconnected'(s) {
+      GCal.unlinkAll(s);
+      s.google = cleanGoogle({ tagId: s.google.tagId, remember: s.google.remember }, s.tags);
     },
 
     'system/feed-synced'(s, a, c) {
@@ -1353,6 +1423,10 @@
     r.active = r.todos + r.focus + r.habits + r.deadlines + r.moodDays + notes.length > 0;
     return r;
   }
+  /** How many minutes before an event the pet reminds you: its own choice, or the Reminders setting. */
+  function eventLead(s, ev) {
+    return ev && ev.lead != null && LEADS.includes(ev.lead) ? ev.lead : s.settings.reminderLead;
+  }
   function tagOf(s, id) { return id ? s.tags.find((t) => t.id === id) || null : null; }
   function todosFor(s, date, today) {
     return s.todos
@@ -1384,7 +1458,7 @@
   }
 
   return {
-    TAG_COLORS, HOTKEYS, LEADS, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
+    TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
     TOP3_MAX, MAX_STEPS, STEP_MAX, top3For,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,
     tagOf, todosFor, upcomingDeadlines, activeOutfit, weekRecap,

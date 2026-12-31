@@ -18,7 +18,7 @@
   const missing = [
     'The pet that lives on your desktop',
     'Pop-up reminders, meal check-ins and alerts for events and deadlines',
-    'Calendar links and public holidays (you can still drop in an .ics file)',
+    'Google Calendar sync, calendar links and public holidays (you can still drop in an .ics file)',
     'The Quick add shortcut from any app, and daily backups',
   ];
 
@@ -32,6 +32,8 @@
     ['#set-hotkey', '.set-row'],
     ['[data-set="startAtLogin"]', '.set-row'],
     ['[data-a="data-folder"]', null],
+    ['[data-a="copy-save"]', '.set-row'],
+    ['[data-a="g-signin"]', null],
     ['[data-a="quit"]', '.set-row'],
     ['#set-holidays', '.set-row'],
     ['form[data-form="feed"]', null],

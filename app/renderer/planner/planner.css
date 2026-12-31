@@ -611,6 +611,9 @@ html[data-mode='dark'] .w-pet.on { box-shadow: var(--glow); }
 .time-wrap .icon-btn { width: 30px; height: 30px; }
 .time-wrap .icon-btn[hidden] { display: none; }
 .modal label.inline { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
+.modal label.m-lead { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
+.modal label.m-lead svg { width: 16px; height: 16px; color: var(--accent-ink); flex: none; }
+.modal label.m-lead select { width: auto; min-width: 150px; }
 .modal-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; }
 .modal .note { font-size: 12px; color: var(--ink-2); margin: -4px 0 0; }
 #toast {
@@ -632,6 +635,44 @@ html[data-mode='dark'] #toast { background: var(--card-2); color: var(--ink); bo
 .cal-help ol { margin: 10px 0 0; padding-left: 20px; color: var(--ink-2); font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .cal-links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .file-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.g-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.g-wait { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 2px dashed var(--line-2); font-size: 13px; }
+.g-wait span { display: inline-flex; align-items: center; gap: 6px; }
+.g-wait svg { width: 15px; height: 15px; }
+.sub.g-note { margin: 10px 0 0; font-size: 12px; }
+.g-actions .g-keep { margin-right: auto; }
+
+/* ---------- sign in ---------- */
+.signin { max-width: 470px; margin: 12px auto; padding: 28px 32px 24px; text-align: center; }
+.si-pet { width: 112px; height: 126px; image-rendering: pixelated; }
+.signin h1 { font-family: var(--round); font-size: 28px; line-height: 1.2; margin: 6px 0 8px; }
+.signin .lead { color: var(--ink-2); margin: 0 auto 22px; max-width: 380px; font-size: 15px; }
+.si-box { display: flex; flex-direction: column; gap: 12px; max-width: 320px; margin: 0 auto; }
+.si-box > .btn { width: 100%; min-height: 44px; font-size: 15px; }
+.si-box .g-wait { flex-direction: column; justify-content: center; min-height: 44px; }
+.si-box .sub.g-note { margin: 0; }
+/* Google's sign-in button colours: white in light mode, near-black in dark. */
+.btn.g-btn { gap: 10px; background: #fff; color: #1f1f1f; border-color: #747775; box-shadow: none; }
+.btn.g-btn:hover { background: #f7f8f8; }
+.btn.g-btn:disabled:hover { background: #fff; }
+html[data-mode='dark'] .btn.g-btn { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+html[data-mode='dark'] .btn.g-btn:hover { background: #1e1f20; }
+.btn.g-btn .g-logo { width: 20px; height: 20px; }
+.si-keep { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.si-keep input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.si-or { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.si-or::before, .si-or::after { content: ''; flex: 1; border-top: 2px solid var(--line); }
+.sub.si-later { margin: -4px 0 0; font-size: 12px; }
+.sub.si-move { margin: 0; font-size: 12px; }
+.sub.si-move .link { font-size: 12px; }
+.set-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.modal .m-err { color: var(--danger); font-size: 13px; font-weight: 600; min-height: 0; }
+.modal .m-err:empty { display: none; }
+.sub.si-small { display: flex; gap: 6px; align-items: flex-start; justify-content: center; margin: 22px auto 0; padding-top: 16px; border-top: 2px solid var(--line); font-size: 12px; text-align: left; max-width: 380px; }
+.sub.si-small svg { width: 14px; height: 14px; flex: none; margin-top: 1px; }
+.side .nav.sign-nav.warn:not(.active) { color: var(--danger); }
+@media (max-width: 520px) { .signin { padding: 22px 18px; } }
+.feeds + .sub.g-note { margin: -6px 0 12px; }
 #drop { position: fixed; inset: 0; z-index: 70; background: var(--backdrop); display: grid; place-items: center; pointer-events: none; }
 .drop-card {
   padding: 28px 36px; border: 3px dashed var(--accent); background: var(--card); color: var(--ink);

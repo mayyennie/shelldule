@@ -539,6 +539,6 @@
     pad, dateKey, parseKey, isKey, isTime, addDays, daysBetween, weekday, startOfWeek, recapWeek,
     toMinutes, fromMinutes, atTime, nowTime, formatTime, formatDate, relativeDay, countdown,
     occursOn, eventsOn, describeRepeat,
-    parseQuickAdd, parseICS, icsName, isExam,
+    parseQuickAdd, parseICS, icsName, icsDate, isExam,
   };
 });

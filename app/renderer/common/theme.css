@@ -126,7 +126,7 @@ svg.pix { shape-rendering: crispEdges; }
 .exit:hover { background: var(--soft); color: var(--ink); }
 .exit svg { width: 16px; height: 16px; flex: none; }
 
-input[type='text'], input[type='url'], input[type='date'], input[type='time'], input[type='number'], input:not([type]), select, textarea {
+input[type='text'], input[type='password'], input[type='url'], input[type='date'], input[type='time'], input[type='number'], input:not([type]), select, textarea {
   min-height: 36px; border: 2px solid var(--edge); background: var(--card); padding: 5px 10px; outline: none; min-width: 0;
   box-shadow: var(--sunk); border-radius: var(--r);
 }

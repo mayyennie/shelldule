@@ -64,7 +64,8 @@
 
   let state = await api.getState();
   let version = '';
-  const view = { tab: 'home', day: UI.today(), showDoneDeadlines: false, habitDays: [], calHelp: 0, feedBusy: false, anchor: null, openSteps: new Set(), weekOpen: new Set(), noteDay: null };
+  let gInfo = { ready: false, note: '', signedIn: false }; // is Google sign-in set up in this copy of Shelldule, and are you signed in?
+  const view = { tab: 'boot', signin: null, siKeep: true, day: UI.today(), showDoneDeadlines: false, habitDays: [], calHelp: 0, feedBusy: false, gBusy: '', anchor: null, openSteps: new Set(), weekOpen: new Set(), noteDay: null };
   // The Home page's companion: what they're saying and doing right now.
   const home = { greetPart: '', greetWord: '', tips: new Set(), started: false, asked: '', askTimer: null };
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -98,7 +99,13 @@
   const prettyKey = (k) => k.replace('CommandOrControl', api.platform === 'darwin' ? 'Cmd' : 'Ctrl').replace(/\+/g, ' + ');
   const dayOrder = () => (st().weekStartsOn === 0 ? [0, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 0]);
   const colorStyle = (c) => (c ? `style="--c:${c}"` : '');
-  const leadText = () => (st().reminderLead ? `${st().reminderLead} min before` : 'when it starts');
+  const leadName = (n) => (n === 0 ? 'When it starts' : n === 60 ? '1 hour before' : `${n} min before`);
+  /** The event form's reminder choices: off, when it starts, or some minutes before. */
+  function leadOptions(d) {
+    const cur = d.remind === false ? 'off' : String(A.eventLead(state, d));
+    return [['off', 'No reminder'], ...A.LEADS.map((n) => [String(n), leadName(n)])]
+      .map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+  }
 
   function tagOptions(selected) {
     return `<option value="">No subject</option>${state.tags.map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
@@ -179,14 +186,15 @@
 
   // ---------- navigation ----------
   const PAGES = {
-    welcome: pageWelcome, home: pageHome, today: pageToday, week: pageWeek, deadlines: pageDeadlines, habits: pageHabits,
+    boot: () => '', signin: pageSignin, welcome: pageWelcome, home: pageHome, today: pageToday, week: pageWeek, deadlines: pageDeadlines, habits: pageHabits,
     focus: pageFocus, achievements: pageAchievements, settings: pageSettings, games: pageGames,
   };
   function goTab(tab, anchor) {
     // "recap" isn't a page: it's the weekly recap, opened over Plan Ahead.
     if (tab === 'recap') { goTab('week'); openRecap(); return; }
     const was = view.tab;
-    view.tab = Object.prototype.hasOwnProperty.call(PAGES, tab) ? tab : 'home';
+    view.tab = tab !== 'boot' && Object.prototype.hasOwnProperty.call(PAGES, tab) ? tab : 'home';
+    if (view.tab === 'signin' && !view.signin) { view.signin = { from: st().onboarded ? 'later' : 'first', back: 'home' }; view.siKeep = state.google.remember !== false; }
     if (view.tab === 'today' && was !== 'today') view.schedScroll = null; // opening Today shows the time right now
     if (location.hash.slice(1) !== view.tab) history.replaceState(null, '', location.href.split('#')[0] + '#' + view.tab);
     if (view.tab === 'welcome' && was !== 'welcome') view.wStep = 1;
@@ -233,7 +241,17 @@
         ${TABS.map(navBtn).join('')}
       </div>
       <div class="spacer"></div>
+      ${signNav()}
       ${navBtn(['settings', 'Settings', 'gear'])}`;
+  }
+  /** Trying Shelldule first? A Sign in button waits on the sidebar. It asks again when the sign-in runs out. */
+  function signNav() {
+    const g = state.google;
+    if (!gInfo.ready || (g.connected && !g.needsSignin)) return '';
+    const on = view.tab === 'signin';
+    const label = g.connected ? 'Sign in again' : 'Sign in';
+    const tip = g.connected ? 'Sign in again to keep Google Calendar syncing' : 'Sign up or log in with Google';
+    return `<button class="nav sign-nav ${on ? 'active' : ''} ${g.connected ? 'warn' : ''}" data-a="go-signin" ${on ? 'aria-current="page"' : ''} title="${tip}">${icon('user')}<span class="label">${label}</span></button>`;
   }
 
   // ---------- cards fold down to just their title bar ----------
@@ -476,7 +494,7 @@
         <section class="card pad">
           <h2>${icon('clock')} Schedule${d === t ? ` <button class="btn ghost small" data-a="sched-now" title="Show the time right now">${icon('clock')} Now</button>` : ''}</h2>
           <div class="allday" data-drop-due="${d}">${dueToday.map((x) => `<button data-a="edit-dl" data-id="${x.id}" draggable="true" data-drag="dl:${x.id}" title="Drag onto the schedule to set a time" style="--c:var(--danger)">Due: ${esc(x.title)}</button>`).join('')}${allDay.map((e) => `<button data-a="edit-event" data-id="${e.id}" data-date="${d}" ${colorStyle(UI.tagColor(state, e.tagId))}>${esc(e.title)}</button>`).join('')}</div>
-          ${planned ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
+          ${planned ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length || state.google.connected ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
           <div class="sched-scroll" data-sched="${d}" tabindex="-1">${timeline(d)}</div>
         </section>
         <div class="stack">
@@ -1167,9 +1185,9 @@
           ${row('To-do list', 'Keep it on top of other windows, or let it sit on your desktop.', `<div class="pair">${sw('showTodoWidget', 'Show to-do widget')}<label class="mini"><input type="checkbox" class="check" data-set="todoOnTop" ${s.todoOnTop ? 'checked' : ''}> On top</label></div>`)}
           ${row('Deadlines board', 'Big countdowns for what\'s due.', `<div class="pair">${sw('showDeadlineWidget', 'Show deadlines widget')}<label class="mini"><input type="checkbox" class="check" data-set="deadlineOnTop" ${s.deadlineOnTop ? 'checked' : ''}> On top</label></div>`)}
         </section>`,
-      calendars: () => holidaysCard() + calendarsCard(),
+      calendars: () => googleCard() + calendarsCard() + holidaysCard(),
       plan: () => `<section class="card pad"><h2>${icon('clock')} Planning</h2>
-          ${row('Reminders', 'For events and to-dos with a time.', `<select id="set-lead" data-set-num="reminderLead" data-reset="1">${A.LEADS.map((n) => `<option value="${n}" ${s.reminderLead === n ? 'selected' : ''}>${n ? `${n} min before` : 'When it starts'}</option>`).join('')}</select>`)}
+          ${row('Reminders', 'For to-dos with a time, and events from Google or calendar links. Events you make here each have their own, in the event.', `<select id="set-lead" data-set-num="reminderLead" data-reset="1">${A.LEADS.map((n) => `<option value="${n}" ${s.reminderLead === n ? 'selected' : ''}>${n ? `${n} min before` : 'When it starts'}</option>`).join('')}</select>`)}
           ${row('Week starts on', '', `<select id="set-week" data-set-num="weekStartsOn" data-reset="1"><option value="1" ${s.weekStartsOn === 1 ? 'selected' : ''}>Monday</option><option value="0" ${s.weekStartsOn === 0 ? 'selected' : ''}>Sunday</option></select>`)}
           ${row('24-hour clock', '', sw('use24h', '24-hour clock'))}
           ${row('Quick add shortcut', `Try it from any app: <code>essay due fri 5pm #english</code>`, `<select id="set-hotkey" data-set-str="hotkey" data-reset="1" aria-label="Quick add shortcut, now ${keys}">${A.HOTKEYS.map((k) => `<option value="${k}" ${s.hotkey === k ? 'selected' : ''}>${esc(prettyKey(k))}</option>`).join('')}</select>`)}
@@ -1185,6 +1203,7 @@
       app: () => `<section class="card pad"><h2>${icon('gear')} App</h2>
           ${row('Open when my computer starts', `${esc(petName())} pops up by itself when you sign in. Works in the installed app.`, sw('startAtLogin', 'Open when my computer starts'))}
           ${row('Your data', 'Saved in this browser, on this device only. No account needed.', `<button class="btn small" data-a="data-folder">${icon('folder')} Open folder</button>`)}
+          ${row('Move to a new computer', 'Save a copy locked with a password, then open it in Shelldule on the new computer.', `<div class="set-btns"><button class="btn small" data-a="copy-save">${icon('upload')} Save a copy</button><button class="btn small" data-a="copy-open">${icon('folder')} Open a copy</button></div>`)}
           ${row('Close Shelldule', 'Closes everything, including the pet on your desktop. Open it again from the Start menu.', `<button class="btn small danger" data-a="quit">${icon('x')} Close</button>`)}
           ${row('Shelldule', version ? `Version ${esc(version)} · free to use` : 'Free to use', '')}
         </section>`,
@@ -1223,6 +1242,36 @@
     </section>`;
   }
 
+  function googleCard() {
+    const g = state.google;
+    const busy = view.gBusy;
+    let body;
+    if (!g.connected) {
+      body = `<p class="sub">Sign in once and your main Google Calendar syncs both ways. Events you add or change here show up in Google, and changes in Google show up here.</p>
+        <button class="btn primary" data-a="g-signin" ${gInfo.ready ? '' : 'disabled'}>${icon('user')} Sign in with Google</button>
+        ${gInfo.ready ? '' : `<p class="sub g-note">${esc(gInfo.note || "Google sign-in isn't set up in this copy of Shelldule yet.")}${api.platform === 'web' ? '' : ' You can still add Google with a calendar link below (one way only).'}</p>`}`;
+    } else {
+      const status = g.error ? `<span class="chip danger" title="${esc(g.error)}">Not syncing</span> ${esc(g.error)}`
+        : busy === 'sync' ? 'Syncing…' : `Synced ${esc(ago(g.lastSync))}`;
+      const twice = state.feeds.some((f) => /(^|\.)google\.com$/i.test(hostOf(f.url)));
+      body = `<p class="sub">Your main Google Calendar syncs both ways, every 5 minutes and a few seconds after you change something. Deadlines stay in Shelldule.</p>
+        <div class="feeds"><div class="feed">
+          <span class="dot" style="background:${UI.tagColor(state, g.tagId) || 'var(--accent)'}"></span>
+          <div class="main"><b>${esc(g.calendar || 'Main calendar')}</b><span class="sub">${status}</span></div>
+          <select data-gtag="1" aria-label="Subject for Google events">${tagOptions(g.tagId)}</select>
+          <button class="icon-btn" data-a="g-sync" title="Sync now" aria-label="Sync Google Calendar now" ${busy ? 'disabled' : ''}>${icon('refresh')}</button>
+        </div></div>
+        ${twice ? '<p class="sub g-note">You also have a Google calendar link below. Remove it if you see events twice.</p>' : ''}
+        <div class="g-actions">
+          <label class="si-keep g-keep"><input type="checkbox" data-gkeep="1" ${g.remember ? 'checked' : ''} ${busy ? 'disabled' : ''}> Keep me signed in on this computer</label>
+          ${g.needsSignin ? `<button class="btn primary small" data-a="g-signin" ${busy ? 'disabled' : ''}>${icon('user')} Sign in again</button>` : ''}
+          <button class="btn small" data-a="g-signout" ${busy ? 'disabled' : ''}>${icon('x')} ${busy === 'signout' ? 'Signing out…' : 'Sign out'}</button>
+        </div>`;
+    }
+    return `<section class="card pad" id="calendars"><h2>${icon('calendar')} Google Calendar</h2>${body}</section>`;
+  }
+  const hostOf = (url) => { try { return new URL(url).hostname; } catch (e) { return ''; } };
+
   function calendarsCard() {
     const feeds = state.feeds.map((f) => `<div class="feed">
         <span class="dot" style="background:${UI.tagColor(state, f.tagId) || 'var(--accent)'}"></span>
@@ -1233,8 +1282,8 @@
         <button class="icon-btn" data-a="feed-del" data-id="${f.id}" title="Disconnect" aria-label="Disconnect ${esc(f.name)}">${icon('x')}</button>
       </div>`).join('');
     const [, steps, links] = CAL_HELP[view.calHelp] || CAL_HELP[0];
-    return `<section class="card pad" id="calendars"><h2>${icon('calendar')} Calendars</h2>
-      <p class="sub">Paste your calendar's link once. Shelldule checks it every 15 minutes, so new classes and meetings appear by themselves.</p>
+    return `<section class="card pad" id="calendar-links"><h2>${icon('link')} Calendar links</h2>
+      <p class="sub">For Outlook, Apple, school timetables or any calendar with a link. Paste it once and Shelldule checks it every 15 minutes, so new classes and meetings appear by themselves. One way only: change these events in their own calendar.</p>
       <form class="inline-form" data-form="feed">
         <input id="feed-url" type="url" class="grow" placeholder="https://… or webcal://…" autocomplete="off" spellcheck="false" aria-label="Calendar link">
         <button class="btn primary" ${view.feedBusy ? 'disabled' : ''}>${icon('link')} ${view.feedBusy ? 'Connecting…' : 'Connect'}</button>
@@ -1490,7 +1539,7 @@
             ${meta([!e.allDay && `<span class="chip ${P.toMinutes(e.start) - nowMin <= 15 ? 'warn' : 'muted'}">${inMins(e)}</span>`, UI.tagChip(state, e.tagId), e.location && `<span class="chip muted">${esc(e.location)}</span>`])}</div></li>`).join('')
             || `<li class="empty">Nothing else on your calendar today.</li>`}</ul>
           <div class="card-foot"><button class="btn ghost small" data-go="today">Open today ${icon('right')}</button>
-            ${state.feeds.length ? '' : `<button class="btn ghost small" data-go="settings" data-anchor="calendars">${icon('link')} Connect a calendar</button>`}</div>
+            ${state.feeds.length || state.google.connected ? '' : `<button class="btn ghost small" data-go="settings" data-anchor="calendars">${icon('link')} Connect a calendar</button>`}</div>
         </section>
         <section class="card pad"><h2>${icon('list')} To-dos <span class="count">${list.length}</span></h2>
           <form class="inline-form" data-form="home-todo">
@@ -1603,6 +1652,49 @@
     const res = await act({ type: 'import/ics', events, fileName: file.name });
     const fx = ((res && res.effects) || []).find((e) => e.type === 'imported');
     if (fx) toast(`Added ${fx.count} event${fx.count === 1 ? '' : 's'} from ${file.name}${fx.skipped ? ` (skipped ${fx.skipped} old ones)` : ''}.`);
+  }
+
+  // ---------- Sign in: your Google account is your Shelldule account ----------
+  // Google's own "G", as its sign-in button guidelines ask.
+  const GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  /** from: 'first' (a new copy of Shelldule), 'back' (signed out when Shelldule last quit) or 'later' (the sidebar or Settings). */
+  function openSignin(from, back, anchor) {
+    view.signin = { from, back: back && back !== 'signin' && back !== 'boot' ? back : 'home', anchor };
+    view.siKeep = state.google.remember !== false;
+    goTab('signin');
+  }
+  function leaveSignin() {
+    const s = view.signin || {};
+    view.signin = null;
+    if (s.from === 'first') goTab('welcome');
+    else goTab(s.back || 'home', s.anchor);
+  }
+  function pageSignin() {
+    const from = (view.signin && view.signin.from) || 'later';
+    const waiting = view.gBusy === 'signin';
+    const pic = from === 'first' ? UI.petURL(state, 4, { pet: 'turtle', outfit: {}, eyes: 'happy' }) : UI.petURL(state, 4, { eyes: 'happy', pose: 'paw' });
+    const [title, lead] = {
+      first: ['Welcome to Shelldule!', 'Sign up or log in with Google, and your Google Calendar and Shelldule stay in sync both ways. Or have a look around first.'],
+      back: ['Welcome back!', `${esc(petName())} missed you. Log in to keep your Google Calendar in sync.`],
+      later: ['Sign in to Shelldule', 'Sign up or log in with your Google account, and your Google Calendar and Shelldule stay in sync both ways.'],
+    }[from] || [];
+    return `<div class="card signin">
+      <img class="si-pet" src="${pic}" alt="">
+      <h1>${title}</h1>
+      <p class="lead">${lead}</p>
+      <div class="si-box">
+        ${waiting
+          ? `<div class="g-wait"><span>${icon('ext')} Finish signing in in your browser…</span><button class="btn small ghost" data-a="g-cancel">Cancel</button></div>`
+          : `<button class="btn g-btn" data-a="g-go" ${gInfo.ready ? '' : 'disabled'}>${GOOGLE_G}<span>Continue with Google</span></button>`}
+        <label class="si-keep"><input type="checkbox" data-sikeep="1" ${view.siKeep ? 'checked' : ''} ${waiting ? 'disabled' : ''}> Keep me signed in on this computer</label>
+        ${gInfo.ready ? '' : `<p class="sub g-note">${esc(gInfo.note || "Google sign-in isn't set up in this copy of Shelldule yet.")}</p>`}
+        <div class="si-or"><span>or</span></div>
+        <button class="btn si-skip" data-a="si-skip" ${waiting ? 'disabled' : ''}>${from === 'first' ? 'Try it first' : 'Not now'}</button>
+        ${from === 'first' ? `<p class="sub si-later">You can sign up any time from the sidebar.</p>
+          <p class="sub si-move">Moving from another computer? <button class="link" data-a="copy-open">Open your copy</button></p>` : ''}
+      </div>
+      <p class="sub si-small">${icon('lock')} No new password. Shelldule only asks to see and edit your calendar events. Your to-dos, notes and pets stay on this computer.</p>
+    </div>`;
   }
 
   // ---------- Welcome: three short steps ----------
@@ -1892,7 +1984,7 @@
     if (kind === 'event') {
       data = item ? JSON.parse(JSON.stringify(item)) : {
         title: '', date, allDay: false, start: defaults.start || '09:00', end: defaults.end || '10:00',
-        repeat: { type: 'none' }, tagId: null, location: '', notes: '', remind: true,
+        repeat: { type: 'none' }, tagId: null, location: '', notes: '', remind: true, lead: A.EVENT_LEAD,
       };
       data.repeat = data.repeat || { type: 'none' };
     } else if (kind === 'todo') {
@@ -1930,14 +2022,16 @@
         ${d.allDay ? '' : `<div class="two"><label>Starts<input type="time" id="m-start" value="${d.start || ''}" required></label><label>Ends<input type="time" id="m-end" value="${d.end || ''}"></label></div>
         <div class="focus-opt"><label class="inline"><input type="checkbox" class="check" id="m-focus" ${d.focus ? 'checked' : ''}> ${icon('timer')} Study with the focus timer</label>
           ${d.focus ? `<p class="note" id="m-focus-plan">${focusPlanText(d.start, d.end)}</p>` : ''}</div>`}
-        <div class="two"><label>Repeats<select id="m-repeat">${[['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        ${d.gSeries ? '' : `<div class="two"><label>Repeats<select id="m-repeat">${[['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           ${r.type !== 'none' ? `<label>Until (optional)<input type="date" id="m-until" value="${r.until || ''}"></label>` : ''}</div>
-        ${r.type === 'weekly' ? dayChips('m-day', r.days && r.days.length ? r.days : [P.weekday(d.date)]) : ''}
+        ${r.type === 'weekly' ? dayChips('m-day', r.days && r.days.length ? r.days : [P.weekday(d.date)]) : ''}`}
         <div class="two">${tag}<label>Where<input id="m-loc" value="${esc(d.location || '')}" maxlength="120" autocomplete="off"></label></div>
         <label>Notes<textarea id="m-notes" maxlength="2000">${esc(d.notes || '')}</textarea></label>
-        <label class="inline"><input type="checkbox" class="check" id="m-remind" ${d.remind !== false ? 'checked' : ''}> Remind me ${esc(leadText())}</label>
+        ${d.allDay ? '' : `<label class="m-lead">${icon('bell')} Remind me<select id="m-lead" aria-label="When to remind you">${leadOptions(d)}</select></label>`}
         ${id && r.type !== 'none' ? '<p class="note">Changes apply to every repeat.</p>' : ''}
         ${item && item.source === 'ics' ? '<p class="note">Imported from a calendar file. Importing that file again replaces it.</p>' : ''}
+        ${item && item.gSeries ? '<p class="note">One day of a repeating event in your Google Calendar. Changes here apply to this day only, here and in Google.</p>'
+          : item && item.gid ? '<p class="note">Synced with your Google Calendar.</p>' : ''}
         ${item && item.source === 'feed' ? `<p class="note">From your “${esc((state.feeds.find((f) => f.id === item.feedId) || {}).name || 'connected')}” calendar. It refreshes every 15 minutes, so change it in that calendar instead.</p>` : ''}`;
     } else {
       fields = `<label>${kind === 'todo' ? 'What to do' : "What's due"}<input id="m-title" value="${esc(d.title)}" maxlength="${kind === 'todo' ? 200 : 120}" required autocomplete="off"></label>
@@ -1976,6 +2070,11 @@
     val('m-notes', 'notes');
     if (el('m-allday')) d.allDay = el('m-allday').checked;
     if (el('m-remind')) d.remind = el('m-remind').checked;
+    if (el('m-lead')) {
+      const v = el('m-lead').value;
+      d.remind = v !== 'off';
+      if (v !== 'off') d.lead = Number(v);
+    }
     if (el('m-focus')) d.focus = el('m-focus').checked;
     if (el('m-repeat')) {
       const type = el('m-repeat').value;
@@ -2004,6 +2103,7 @@
         title, date: d.date, allDay: !!d.allDay, start: d.allDay ? null : d.start, end: d.allDay ? null : d.end || null,
         repeat: { type: r.type, days: r.days || [], until: r.until || null }, tagId: d.tagId || null,
         location: d.location || '', notes: d.notes || '', remind: d.remind !== false, focus: !d.allDay && !!d.focus,
+        lead: d.lead != null ? d.lead : null,
       };
       await act(id ? { type: 'event/update', id, patch: ev } : { type: 'event/add', event: ev });
     } else if (kind === 'todo') {
@@ -2031,7 +2131,9 @@
         if (!scope) return;
         await act({ type: 'event/delete', id, scope, date: day });
       } else {
-        if (!(await confirmDelete(item.title))) return;
+        const ask = item.gSeries ? `Delete “${item.title}” on ${fmt(item.date)}? Only this day goes, here and in Google.`
+          : item.gid ? `Delete “${item.title}”? It's also deleted from your Google Calendar.` : null;
+        if (!(await (ask ? choose(ask, [{ label: 'Delete', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]) : confirmDelete(item.title)))) return;
         await act({ type: 'event/delete', id });
       }
     } else if (kind === 'todo') {
@@ -2126,6 +2228,38 @@
       <input id="q-text" placeholder="e.g. essay due fri 5pm #english" autocomplete="off" maxlength="300" aria-label="What do you want to add?">
       <p class="note" id="q-preview">Try “call mum tomorrow 6pm” or “maths class every mon 9-11am”.</p>
       <div class="modal-btns"><button class="btn primary">${icon('plus')} Add</button><button type="button" class="btn ghost" data-a="m-cancel">Cancel</button></div>
+    </form>`);
+  }
+
+  // ---------- moving to a new computer ----------
+  function openCopySave() {
+    modal = { type: 'copy-save' };
+    openModal(`<form data-form="copy-save">
+      <h2>Save a copy of your data</h2>
+      <p class="sub">Everything in Shelldule goes into one file, locked with a password you choose. Open it in Shelldule on your new computer.</p>
+      <label>Password<input type="password" id="m-cpw" required autocomplete="new-password" aria-describedby="m-cerr"></label>
+      <label>Type it again<input type="password" id="m-cpw2" required autocomplete="new-password" aria-describedby="m-cerr"></label>
+      <p class="note">You'll need this password to open the copy. If it's forgotten, the copy can't be opened. Your Google sign-in isn't in the copy: sign in again on the new computer.</p>
+      <p class="m-err" id="m-cerr" aria-live="polite"></p>
+      <div class="modal-btns"><button class="btn primary">${icon('upload')} Save copy</button><button type="button" class="btn ghost" data-a="m-cancel">Cancel</button></div>
+    </form>`);
+  }
+  async function openCopyFile(file) {
+    if (!file) return;
+    if (file.size > 50 * 1024 * 1024) { toast('That file is too big to be a Shelldule copy.'); return; }
+    const text = await file.text();
+    let head = null;
+    try { head = JSON.parse(text); } catch (e) { head = null; }
+    if (!head || head.kind !== 'shelldule-copy') { toast(`“${file.name}” isn't a Shelldule copy. Look for a file ending in .shelldule.`); return; }
+    const made = typeof head.made === 'string' && !Number.isNaN(Date.parse(head.made)) ? P.dateKey(new Date(head.made)) : '';
+    modal = { type: 'copy-open', text };
+    openModal(`<form data-form="copy-open">
+      <h2>Open a copy</h2>
+      <p class="sub"><b>${esc(file.name)}</b>${made ? `, saved ${esc(fmt(made))}` : ''}</p>
+      <label>Password<input type="password" id="m-opw" required autocomplete="current-password" aria-describedby="m-oerr"></label>
+      <p class="note">This replaces everything in Shelldule on this computer with the copy. What's here now is kept in the data folder, just in case.</p>
+      <p class="m-err" id="m-oerr" aria-live="polite"></p>
+      <div class="modal-btns"><button class="btn primary">${icon('check')} Replace my data</button><button type="button" class="btn ghost" data-a="m-cancel">Cancel</button></div>
     </form>`);
   }
 
@@ -2321,6 +2455,48 @@
         goTab('home');
         break;
       case 'cal-help': view.calHelp = Number(el.dataset.i) || 0; render(); break;
+      case 'g-signin': openSignin('later', 'settings', 'calendars'); break;
+      case 'go-signin': openSignin(st().onboarded ? 'later' : 'first', view.tab); break;
+      case 'si-skip': leaveSignin(); break;
+      case 'copy-save': openCopySave(); break;
+      case 'copy-open': document.getElementById('copy-file').click(); break;
+      case 'g-go': {
+        if (view.gBusy) break;
+        view.gBusy = 'signin';
+        render();
+        const r = await api.command('googleSignIn', { remember: view.siKeep });
+        view.gBusy = '';
+        if (r && r.ok) {
+          gInfo.signedIn = true;
+          toast(r.warning || "You're signed in! Your Google Calendar is syncing.");
+          if (view.tab === 'signin') leaveSignin(); else render();
+        } else {
+          render();
+          if (r && r.error) toast(r.error);
+        }
+        break;
+      }
+      case 'g-cancel': api.command('googleCancel'); break;
+      case 'g-sync': {
+        view.gBusy = 'sync';
+        render();
+        const r = await api.command('googleSync');
+        view.gBusy = '';
+        render();
+        if (r) toast(r.error || 'Google Calendar is up to date.');
+        break;
+      }
+      case 'g-signout': {
+        if (!(await choose('Sign out of Google? Events from Google leave Shelldule. Events you made here stay, here and in Google.', [{ label: 'Sign out', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]))) break;
+        view.gBusy = 'signout';
+        render();
+        const r = await api.command('googleSignOut');
+        view.gBusy = '';
+        render();
+        if (r && !r.error) gInfo.signedIn = false;
+        if (r) toast(r.error || 'Signed out of Google.');
+        break;
+      }
       case 'open-link': api.command('openLink', { url: el.dataset.url }); break;
       case 'pick-ics': document.getElementById('ics-file').click(); break;
       case 'feed-sync': {
@@ -2413,7 +2589,17 @@
     else if (d.tagcolor) act({ type: 'tag/update', id: d.tagcolor, color: el.value });
     else if (d.tagname) { if (el.value.trim()) act({ type: 'tag/update', id: d.tagname, name: el.value }); }
     else if (d.feedtag) act({ type: 'feed/update', id: d.feedtag, tagId: el.value || null });
+    else if (d.gtag) act({ type: 'google/update', tagId: el.value || null });
+    else if (d.sikeep) view.siKeep = el.checked;
+    else if (d.gkeep) {
+      const on = el.checked;
+      api.command('googleRemember', { on }).then((r) => {
+        if (r && r.error) { render(); toast(r.error); return; }
+        toast(on ? "You'll stay signed in on this computer." : "You'll be signed out when Shelldule quits.");
+      });
+    }
     else if (el.id === 'ics-file') { importFile(el.files[0]); el.value = ''; }
+    else if (el.id === 'copy-file') { openCopyFile(el.files[0]); el.value = ''; }
     else if (d.bday) {
       const box = el.parentElement;
       const m = box.querySelector('[data-bday="m"]').value;
@@ -2430,6 +2616,8 @@
   });
 
   document.addEventListener('input', (e) => {
+    // Typing a password again clears the message about it.
+    if (/^m-(cpw2?|opw)$/.test(e.target.id)) { const err = document.getElementById(e.target.id === 'm-opw' ? 'm-oerr' : 'm-cerr'); if (err) err.textContent = ''; }
     if (e.target.id === 'q-text') {
       const out = document.getElementById('q-preview');
       const text = e.target.value.trim();
@@ -2463,6 +2651,40 @@
     const value = (id) => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
     const clear = (id) => { const el = document.getElementById(id); if (el) el.value = ''; };
     switch (form.dataset.form) {
+      case 'copy-save': {
+        const pw = document.getElementById('m-cpw').value;
+        const err = document.getElementById('m-cerr');
+        if (pw.length < 6) { err.textContent = 'Use at least 6 characters.'; return; }
+        if (pw !== document.getElementById('m-cpw2').value) { err.textContent = "The two passwords don't match."; return; }
+        err.textContent = '';
+        const btn = form.querySelector('.btn.primary');
+        btn.disabled = true;
+        const r = await api.command('exportData', { password: pw });
+        btn.disabled = false;
+        if (r && r.canceled) break;
+        if (!r || r.error) { err.textContent = (r && r.error) || "Couldn't save the copy. Try again."; break; }
+        closeModal();
+        toast(`Saved “${r.name}”. Open it in Shelldule on your new computer.`);
+        break;
+      }
+      case 'copy-open': {
+        const pw = document.getElementById('m-opw').value;
+        const err = document.getElementById('m-oerr');
+        if (!pw) { err.textContent = 'Type the password for this copy.'; return; }
+        err.textContent = '';
+        const btn = form.querySelector('.btn.primary');
+        btn.disabled = true;
+        const r = await api.command('importData', { text: modal && modal.text, password: pw });
+        btn.disabled = false;
+        if (!r || r.error) { err.textContent = (r && r.error) || "Couldn't open that copy."; break; }
+        closeModal();
+        if (r.google) gInfo = r.google;
+        toast('Your data is here. Welcome to your new computer!');
+        if (r.connected && !gInfo.signedIn) openSignin('back', 'home');
+        else if (view.tab === 'signin' || view.tab === 'welcome') { view.signin = null; goTab(r.onboarded ? 'home' : 'welcome'); }
+        else render();
+        break;
+      }
       case 'todo': {
         const text = value('todo-new');
         if (!text) return;
@@ -2687,6 +2909,8 @@
     dropEl.hidden = true;
     const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
     if (!files.length) return;
+    const copy = files.find((f) => /\.shelldule$/i.test(f.name));
+    if (copy) { openCopyFile(copy); return; }
     files.slice(0, 5).forEach((f) => importFile(f));
   });
   // Remember where the schedule box is scrolled to, so a redraw doesn't jump it.
@@ -2739,6 +2963,18 @@
     render();
   }, 60000);
 
-  api.command('appInfo').then((i) => { if (i && i.version) { version = i.version; if (view.tab === 'settings') render(); } }).catch(() => {});
-  goTab(location.hash.slice(1) || (st().onboarded ? 'home' : 'welcome'));
+  const infoReady = api.command('appInfo').then((i) => {
+    if (i && i.google) gInfo = i.google;
+    if (i && i.version) version = i.version;
+    if (i && view.tab === 'settings') render();
+  }).catch(() => {});
+  // Wait a moment for that, so a new copy can open on the sign-in page.
+  Promise.race([infoReady, new Promise((r) => setTimeout(r, 1500))]).then(() => {
+    const asked = location.hash.slice(1);
+    const g = state.google;
+    const fresh = !st().onboarded && (!asked || asked === 'welcome' || asked === 'signin');
+    if (fresh && gInfo.ready && !g.connected) openSignin('first');
+    else if (st().onboarded && gInfo.ready && g.connected && !gInfo.signedIn) openSignin('back', asked);
+    else goTab(asked && asked !== 'signin' ? asked : (st().onboarded ? 'home' : 'welcome'));
+  });
 })();
