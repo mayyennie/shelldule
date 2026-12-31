@@ -425,7 +425,7 @@
               <input id="todo-new" class="grow" placeholder="Add a to-do${d === t ? '' : ' for ' + esc(fmt(d))}" autocomplete="off" maxlength="200" aria-label="New to-do">
               <button class="btn primary">${icon('plus')} Add</button>
             </form>
-            <ul class="rows">${open.map(todoRow).join('') || '<li class="empty">Nothing on the list. Enjoy!</li>'}</ul>
+            <ul class="rows">${open.map(todoRow).join('') || '<li class="empty">Your list is clear for now.</li>'}</ul>
             ${done.length ? `<div class="group-title">Finished (${done.length})<span class="grow"></span><button class="btn ghost small" data-a="clear-done">Clear all finished</button></div><ul class="rows">${done.map(todoRow).join('')}</ul>` : ''}
           </section>
           <section class="card pad">
@@ -563,12 +563,18 @@
   function pageHabits() {
     const t = today();
     const last7 = [6, 5, 4, 3, 2, 1, 0].map((i) => P.addDays(t, -i));
-    const list = state.habits.map((h) => `<section class="card habit ${A.isWaterHabit(h) ? 'water-habit' : ''}">
-        <div class="h-name"><b><span class="dot" style="background:${h.color}"></span>${esc(h.name)}</b><span class="sub">${esc(habitDays(h))}${A.isWaterHabit(h) ? ` · ticks itself at ${esc(A.mlText(st().water.goal))}` : ''}</span></div>
+    const list = state.habits.map((h) => {
+      const water = A.isWaterHabit(h);
+      return `<section class="card habit ${water ? 'water-habit' : ''}">
+        <div class="h-name"><b><span class="dot" style="background:${h.color}"></span>${esc(h.name)}</b>${water ? '' : `<span class="sub">${esc(habitDays(h))}</span>`}
+          ${water ? `<button class="water-toggle" data-a="water-open" aria-expanded="${waterOpen}" title="${waterOpen ? 'Hide' : 'Show'} the water bottle">${icon('drop')}<span><b>${Math.round(A.waterOn(state, t)).toLocaleString('en-US')}</b> / ${A.mlText(st().water.goal)}</span>${icon(waterOpen ? 'up' : 'down')}</button>` : ''}</div>
         <div class="h-days">${last7.map((k) => {
           const on = !!h.log[k];
           const planned = G.habitScheduled(h, k);
-          return `<button class="hday ${on ? 'on' : ''} ${!planned && !on ? 'off' : ''} ${k === t ? 'today' : ''}" style="--c:${h.color}" data-a="habit" data-id="${h.id}" data-date="${k}" aria-pressed="${on}" title="${esc(fmt(k))}${on ? ': done' : ''}">${P.DAY_SHORT[P.weekday(k)].slice(0, 2)}<br>${on ? '✓' : P.parseKey(k).getDate()}</button>`;
+          // Drink water days fill up with the water you logged, a quarter at a time.
+          const fill = water ? `;--fill:${waterQuarter(k)}%` : '';
+          const tip = water ? `: ${waterOf(k)}` : on ? ': done' : '';
+          return `<button class="hday ${on ? 'on' : ''} ${water ? 'water-day' : ''} ${!planned && !on ? 'off' : ''} ${k === t ? 'today' : ''}" style="--c:${h.color}${fill}" data-a="habit" data-id="${h.id}" data-date="${k}" aria-pressed="${on}" title="${esc(fmt(k) + tip)}">${P.DAY_SHORT[P.weekday(k)].slice(0, 2)}<br>${on ? '✓' : P.parseKey(k).getDate()}</button>`;
         }).join('')}</div>
         <div class="h-streak"><b>${G.habitStreak(h, t)}</b>day streak</div>
         <div class="acts" style="opacity:1">
@@ -576,8 +582,9 @@
           <button class="icon-btn" data-a="edit-habit" data-id="${h.id}" title="Edit">${icon('edit')}</button>
           <button class="icon-btn" data-a="del-habit" data-id="${h.id}" title="Delete">${icon('trash')}</button>
         </div>
-        ${A.isWaterHabit(h) ? waterBox() : ''}
-      </section>`).join('');
+        ${water && waterOpen ? waterBox() : ''}
+      </section>`;
+    }).join('');
     return `<div class="page-head">
         <div><h1>Habit Garden</h1><div class="sub">Small things, often. Tick them off to grow your streak and earn treats.</div></div>
       </div>
@@ -606,6 +613,14 @@
   const cells = (list) => list.map(([x, y, w]) => `M${x} ${y}h${w}v1h-${w}z`).join('');
   let waterShown = null; // what the bottle showed last time, so new water pours in
   let waterEdit = false; // the cup, bottle and goal sizes are open
+  let waterOpen = false; // the bottle is showing on the Drink water habit
+
+  /** How full a day's water is, a quarter at a time: 0, 25, 50, 75 or 100. */
+  function waterQuarter(key) {
+    return Math.min(4, Math.floor((A.waterOn(state, key) / st().water.goal) * 4)) * 25;
+  }
+  /** "750 ml of 2,000 ml" for a day: the tooltip on its day. */
+  function waterOf(key) { return `${A.mlText(A.waterOn(state, key))} of ${A.mlText(st().water.goal)}`; }
 
   /** How many rows of the bottle are full: a little water shows at least one, and it only looks full once you reach your goal. */
   function waterRows(total, goal) {
@@ -684,7 +699,6 @@
         <section class="card pad nudge-box ${n.enabled ? '' : 'off'}">
           <div class="study-head"><h2>${icon('bell')} Reminders</h2>
             <label class="switch" title="Little pop-ups from ${esc(petName())}. Paused when you're away and in quiet hours."><input type="checkbox" data-nudge-enabled ${n.enabled ? 'checked' : ''} aria-label="Reminders"><span></span></label></div>
-          <p class="sub checkin-note">${esc(petName())} pops up to remind you, so you look after yourself.</p>
           <div class="nudges">
             ${n.list.map(nudgeTile).join('')}
             ${n.list.length < A.MAX_NUDGES ? `<button class="nudge nudge-add" data-a="nudge-new">${icon('plus')} Add</button>` : ''}
@@ -697,7 +711,6 @@
         <section class="card pad nudge-box meal-box ${meals.enabled ? '' : 'off'}">
           <div class="study-head"><h2>${icon('heart')} Meal check-ins</h2>
             <label class="switch" title="${esc(petName())} asks if you've eaten. Waits while you're away or focusing."><input type="checkbox" data-meals-enabled ${meals.enabled ? 'checked' : ''} aria-label="Meal check-ins"><span></span></label></div>
-          <p class="sub checkin-note">${esc(petName())} asks if you've eaten around these times.</p>
           <div class="meal-times">${A.MEALS.map((k) => `<label>${esc(A.MEAL_LABEL[k])}<input type="time" id="meal-${k}" data-meal="${k}" data-reset="1" value="${meals[k]}"></label>`).join('')}</div>
         </section>
       </div>`;
@@ -1308,7 +1321,7 @@
             </div>
             <div class="progress" title="${lp.into} of ${lp.need} XP to level ${lp.level + 1}"><span style="width:${lp.pct}%"></span></div>
             <div class="treat-row">
-              <span class="sub">Snacks: drag one into the yard and hold it out, or click it</span>
+              <span class="sub" title="Drag a snack into the yard and hold it out, or click it">Feed your pet</span>
               <div class="treat-list">${treats.length ? treats.map((id) => `<button type="button" class="treat" data-treat="${id}" title="${esc(G.TREATS[id].name)}${id === G.PETS[s.activePet].favorite ? ` (${esc(petName())}'s favourite!)` : ''}"><img src="${UI.iconURL('treat', id, 3)}" alt="${esc(G.TREATS[id].name)}" draggable="false"><span>${state.pet.treats[id]}</span></button>`).join('')
                 : '<span class="sub">None left. Finish to-dos to earn more!</span>'}</div>
             </div>
@@ -1336,7 +1349,7 @@
           ${list.length > 6 ? `<div class="card-foot"><button class="btn ghost small" data-go="today">${list.length - 6} more ${icon('right')}</button></div>` : ''}
         </section>
         <section class="card pad"><h2>${icon('sprout')} Habits today</h2>
-          ${habits.length ? `<div class="suggest">${habits.map((h) => `<button class="hchip ${h.log[t] ? 'on' : ''}" style="--c:${h.color}" data-a="habit" data-id="${h.id}" data-date="${t}" aria-pressed="${!!h.log[t]}">${h.log[t] ? '✓ ' : ''}${esc(h.name)}</button>`).join('')}</div>`
+          ${habits.length ? `<div class="suggest">${habits.map((h) => `<button class="hchip ${h.log[t] ? 'on' : ''} ${A.isWaterHabit(h) ? 'water-chip' : ''}" style="--c:${h.color}${A.isWaterHabit(h) ? `;--fill:${waterQuarter(t)}%` : ''}"${A.isWaterHabit(h) ? ` title="${esc(waterOf(t))}"` : ''} data-a="habit" data-id="${h.id}" data-date="${t}" aria-pressed="${!!h.log[t]}">${h.log[t] ? '✓ ' : ''}${esc(h.name)}</button>`).join('')}</div>`
             : `<p class="empty">${state.habits.length ? 'No habits planned for today.' : 'No habits yet.'}</p>`}
           <div class="card-foot"><button class="btn ghost small" data-go="habits">Habits ${icon('right')}</button></div>
         </section>
@@ -1356,7 +1369,7 @@
     if (toys.length < 2) return '';
     const more = toys.length < Object.keys(G.TOYS).length;
     return `<div class="treat-row toy-row">
-        <span class="sub">Toys: pick one to play with in the yard</span>
+        <span class="sub">Toys</span>
         <div class="treat-list">${toys.map((id) => `<button type="button" class="toy-btn ${s.toy === id ? 'on' : ''}" data-a="toy" data-id="${id}" aria-pressed="${s.toy === id}" title="${esc(G.TOYS[id].name)}: ${esc(G.TOYS[id].tip)}"><img src="${UI.iconURL('toy', id === 'feather' ? 'wand' : id, 3)}" alt="${esc(G.TOYS[id].name)}" draggable="false"></button>`).join('')}
           ${more ? '<span class="sub toy-more">Win more toys as trophy prizes</span>' : ''}</div>
       </div>`;
@@ -2006,7 +2019,8 @@
       case 'nudge-new': openNudge(); break;
       case 'water-add': act({ type: 'water/add', ml: Number(el.dataset.ml) }); break;
       case 'water-undo': act({ type: 'water/undo' }); break;
-      case 'water-sizes': waterEdit = !waterEdit; render(); if (waterEdit) main.querySelector('#w-cup')?.focus(); break;
+      case 'water-sizes': waterEdit = !waterEdit; if (waterEdit) waterOpen = true; render(); if (waterEdit) main.querySelector('#w-cup')?.focus(); break;
+      case 'water-open': waterOpen = !waterOpen; if (!waterOpen) waterEdit = false; render(); break;
       case 'top3-pick': openTop3(); break;
       case 'top3-add': await act({ type: 'top3/add', kind: el.dataset.kind, id }); redrawTop3(); break;
       case 'top3-remove': act({ type: 'top3/remove', kind: el.dataset.kind, id }); break;

@@ -261,7 +261,6 @@ html[data-mode='dark'] .mood-pop { box-shadow: var(--glow); }
 .checkins { align-items: stretch; }
 .nudge-box { display: grid; gap: 10px; align-content: start; }
 .nudge-box > .study-head:first-child { margin-bottom: 8px; }
-.checkin-note { margin: 0; font-size: 12px; }
 .quiet svg { width: 16px; height: 16px; }
 .nudges { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
 .nudge {
@@ -296,6 +295,17 @@ html[data-mode='dark'] .mood-pop { box-shadow: var(--glow); }
 .habit .water-sizes { margin-top: 12px; }
 .acts .icon-btn[aria-expanded="true"] { background: var(--soft); color: var(--ink); }
 .water-habit .acts { display: flex; }
+/* The dropdown under Drink water: today's water, and it opens the bottle. */
+.water-toggle { display: flex; align-items: center; gap: 6px; width: max-content; margin-top: 8px; padding: 4px 10px; cursor: pointer;
+  border: 2px solid var(--line-2); border-radius: var(--r-pill); background: var(--card-2); color: var(--ink-2); font: inherit; font-size: 12px; font-weight: 700; }
+.water-toggle span { white-space: nowrap; }
+.water-toggle b { display: inline; font-size: inherit; color: var(--ink); }
+.water-toggle svg { width: 14px; height: 14px; color: #6fa8ec; }
+.water-toggle svg.pix { width: 9px; height: 8px; color: var(--ink-2); }
+.water-toggle:hover, .water-toggle[aria-expanded="true"] { border-color: #6fa8ec; }
+/* Drink water days fill up from the bottom with the water you logged: a quarter, a half, three quarters, done. */
+.hday.water-day:not(.on) { background: linear-gradient(to top, color-mix(in srgb, var(--c) 50%, var(--card)) var(--fill, 0%), var(--card) var(--fill, 0%)); }
+.hchip.water-chip:not(.on) { background: linear-gradient(to right, color-mix(in srgb, var(--c) 55%, var(--card)) var(--fill, 0%), var(--card) var(--fill, 0%)); }
 .water-main { display: flex; align-items: center; gap: 14px; }
 .water-bottle { flex: none; display: block; }
 .wb-glass { fill: color-mix(in srgb, var(--water-2) 22%, var(--card)); }
