@@ -52,6 +52,7 @@
   let gloves = null; // { from, to, start, dur, aim, shot }
   const GLOVE_SPEED = 130; // how fast your gloves slide, in pitch pixels a second
   const REACH = 12; // how close the gloves must be to the ball to stop it
+  const REACH_CORNER = 10; // a little less up in the top corners
   let ball = null; // { segs: [...], start }
   let cheerUntil = 0;
   let timers = [];
@@ -386,33 +387,44 @@
     if (phase !== 'runup') return;
     phase = 'save';
     const zone = shooter.zone;
-    const wide = Math.random() < 0.1;
+    const miss = Math.random();
+    const over = miss < 0.04; // skied over the bar
+    const wide = miss < 0.1;
     // Side shots lean towards the corner.
     let tx = zoneX(zone) + (zone ? zone * rand(-6, 13) : rand(-9, 9));
-    if (wide) tx = zone <= 0 ? rand(14, 24) : rand(136, 146);
-    const ty = rand(34, 62);
+    if (wide && !over) tx = zone <= 0 ? rand(14, 24) : rand(136, 146);
+    // High, in the middle, or low along the ground.
+    const height = weighted([['high', 0.36], ['mid', 0.28], ['low', 0.36]]);
+    const v = height === 'high' ? rand(0.02, 0.28) : height === 'mid' ? rand(0.36, 0.64) : rand(0.74, 1);
+    const ty = over ? GOAL.top - 12 : goalY(v);
     const now = performance.now();
     const fly = Math.max(470, 620 - m.pet.length * 25); // a little quicker each round
     shooter.kicked = true;
-    ball = { segs: [{ from: { x: SPOT.x, y: SPOT.y, r: 4 }, to: { x: tx, y: ty, r: 2.6 }, dur: fly, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] }], start: now };
-    gloves.shot = { ty, start: now, dur: fly };
-    later(fly, () => land(wide, zone, tx, ty));
+    ball = { segs: [{ from: { x: SPOT.x, y: SPOT.y, r: 4 }, to: { x: tx, y: ty, r: over ? 2.2 : 2.6 }, dur: fly, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] }], start: now };
+    gloves.shot = { ty: Math.max(goalY(0), ty), start: now, dur: fly };
+    // Top corners are the hardest to reach.
+    const reach = zone !== 0 && height === 'high' ? REACH_CORNER : REACH;
+    later(fly, () => land(wide, over, zone, tx, ty, reach));
   }
 
   // The ball gets there: did your gloves reach it?
-  function land(wide, zone, tx, ty) {
+  function land(wide, over, zone, tx, ty, reach) {
     if (phase !== 'save') return;
     phase = 'flight';
     setHint('');
     const gx = gloves.to.x;
-    const saved = !wide && Math.abs(gx - tx) <= REACH;
+    const saved = !wide && Math.abs(gx - tx) <= reach;
     if (saved) {
       const away = Math.abs(gx - tx) > 2 ? Math.sign(tx - gx) : zone === 0 ? (Math.random() < 0.5 ? -1 : 1) : zone;
       ball.segs.push({ from: { x: tx, y: ty, r: 2.6 }, to: { x: tx + away * 28, y: GOAL.line + 10, r: 3.2 }, dur: 520, arc: 12, ground: [GOAL.line + 1, GOAL.line + 13] });
       gloves.from = { x: gx, y: gloves.to.y };
       gloves.to = { x: tx, y: ty - 3 };
     } else {
-      if (!wide) ball.segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      if (!wide) {
+        // It stays in the net for a moment, where it went in, then drops.
+        ball.segs.push({ from: { x: tx, y: ty, r: 2.6 }, to: { x: tx, y: ty, r: 2.5 }, dur: 380, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+        ball.segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260 + (GOAL.line - ty) * 4, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      }
       // A dive that just misses.
       gloves.from = { x: gx, y: gloves.to.y };
       gloves.to = { x: glovesAt(gx + Math.sign(tx - gx || 1) * 8), y: gloves.to.y + 4 };
@@ -426,7 +438,7 @@
         m.pet.push('miss');
         shooter.mouth = 'o';
         shooter.eyes = 'squint';
-        showBanner('WIDE!', 'good');
+        showBanner(over ? 'OVER THE BAR!' : 'WIDE!', 'good');
       } else if (saved) {
         m.pet.push('miss');
         m.saves++;
@@ -459,7 +471,7 @@
       <p>You and ${name} take ${ROUNDS} kicks each.</p>
       <ul>
         <li><b>Your kick:</b> aim anywhere in the goal with your mouse, high or low, and click to shoot. Top corners are the hardest to save, but don't miss!</li>
-        <li><b>${name}'s kick:</b> slide your gloves to catch the ball, even after the kick. Watch ${name}'s eyes...</li>
+        <li><b>${name}'s kick:</b> it can go high or low. Slide your gloves to catch it, even after the kick (they reach up or down by themselves). Watch ${name}'s eyes...</li>
       </ul>
       <div class="row"><button class="btn primary" data-act="start">Kick off!</button></div>
     </div>`;
