@@ -33,16 +33,14 @@
   const working = () => state.focus.phase === 'work' && !state.focus.paused;
   const resting = () => (state.focus.phase === 'short' || state.focus.phase === 'long') && !state.focus.paused;
 
-  /** Everyone in the call: you first, then your companion, then the friends you've unlocked. */
+  /** Everyone in the call: you first, on camera as the companion you're with, then the other friends you've unlocked. */
   function people() {
     const s = st();
-    const pets = [s.activePet].concat(state.unlocked.pets.filter((p) => p !== s.activePet)).filter((p, i, all) => G.PETS[p] && all.indexOf(p) === i);
+    const others = state.unlocked.pets.filter((p, i, all) => p !== s.activePet && G.PETS[p] && all.indexOf(p) === i);
     const turn = Math.floor(Date.now() / SWITCH_MS);
-    return [{ id: 'you', kind: 'you', name: s.userName || 'You' }].concat(pets.map((p, i) => ({
-      id: p, kind: 'pet', pet: p, name: s.petNames[p] || G.PETS[p].name,
-      // your own companion studies the way you picked in Study mode; the others take turns
-      act: i === 0 ? (s.studyProp === 'book' ? 'reading' : 'typing') : TURNS[(i - 1 + turn) % TURNS.length],
-    })));
+    // you study the way you picked in Study mode; the others take turns
+    return [{ id: 'you', kind: 'you', pet: s.activePet, name: s.userName || 'You', act: s.studyProp === 'book' ? 'reading' : 'typing' }]
+      .concat(others.map((p, i) => ({ id: p, kind: 'pet', pet: p, name: s.petNames[p] || G.PETS[p].name, act: TURNS[(i + turn) % TURNS.length] })));
   }
 
   function left() {
@@ -82,14 +80,14 @@
   const tint = (pet) => WALLS[pet] || '#e8dcf5';
 
   function tileHTML(p) {
+    const a = anim.get(p.id);
     if (p.kind === 'you') {
-      const letter = (st().userName || 'You').trim().charAt(0).toUpperCase() || 'Y';
-      return `<div class="tile you" data-tile="you" role="group" aria-label="${esc(p.name)} (you), ${youDoing()}">
-        <div class="avatar" aria-hidden="true">${esc(letter)}</div>
-        <div class="tag"><b>${esc(p.name)}</b><span data-doing>${st().userName ? '(you) · ' : ''}${youDoing()}</span></div>
+      // your camera: the companion you're with, studying along with you
+      return `<div class="tile pet you" data-tile="you" style="--tint:${tint(p.pet)}" role="group" aria-label="${esc(p.name)} (you), ${youDoing()}">
+        <img class="pet-img" src="${a && a.src ? a.src : frameSrc(p, Date.now())}" alt="">
+        <span class="tag"><b>${esc(p.name)}</b><span data-doing>${st().userName ? '(you) · ' : ''}${youDoing()}</span></span>
       </div>`;
     }
-    const a = anim.get(p.id);
     const talking = talk && talk.id === p.id;
     return `<button type="button" class="tile pet ${talking ? 'talking' : ''} ${hop === p.id ? 'hop' : ''}" data-tile="${p.id}" data-act="cheer" style="--tint:${tint(p.pet)}" aria-label="${esc(p.name)} ${doing(p)}. Click for a cheer.">
         <img class="pet-img" src="${a && a.src ? a.src : frameSrc(p, Date.now())}" alt="">
@@ -112,7 +110,7 @@
          <button class="cbtn" data-act="skip" aria-label="${work ? 'Skip to break' : 'End break'}">${icon('skip')}<span>${work ? 'Break' : 'End break'}</span></button>`;
     return `<div class="call ${idle ? 'idle' : work ? 'work' : 'rest'} ${f.paused ? 'paused' : ''}">
       <header class="top">
-        <div class="title">${icon('video')}<b>Study call</b><span class="count">${pets === 1 ? `You and ${esc(crew[1].name)}` : `You and ${pets} friends`}</span></div>
+        <div class="title">${icon('video')}<b>Study call</b><span class="count">${pets === 0 ? 'Just you' : pets === 1 ? `You and ${esc(crew[1].name)}` : `You and ${pets} friends`}</span></div>
         <div class="when"><span class="phase">${esc(phaseLabel())}</span><b class="clock" data-clock>${UI.mmss(left())}</b></div>
       </header>
       <div class="progress" aria-hidden="true"><span data-bar style="width:${pct()}%"></span></div>
@@ -252,7 +250,6 @@
   function step() {
     const now = Date.now();
     for (const p of crew) {
-      if (p.kind !== 'pet') continue;
       const before = anim.get(p.id) && anim.get(p.id).src;
       const src = frameSrc(p, now);
       if (src !== before) {
@@ -362,7 +359,7 @@
     if (state.focus.phase !== 'idle') document.title = `${UI.mmss(left())} · Study call`;
     // Encouragement halfway, near the end, and every 5 minutes while you focus, from anyone in the call.
     const due = UI.focusCheerDue(state, mem);
-    if (due) cheer(due, crew[1 + Math.floor(Math.random() * (crew.length - 1))].id);
+    if (due) cheer(due, G.pick(crew.filter((p) => p.kind === 'pet').map((p) => p.id)));
     // The others swap what they're studying now and then.
     const now = people();
     if (now.length !== crew.length || now.some((p, i) => crew[i].id !== p.id || crew[i].act !== p.act)) render();
