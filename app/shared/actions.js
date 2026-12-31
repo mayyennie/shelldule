@@ -62,6 +62,18 @@
   // Steps: break a to-do or deadline into small pieces.
   const MAX_STEPS = 12;
   const STEP_MAX = 100;
+  // The subject garden: every subject (tag) is a plant in the flower bed. Finishing a to-do or deadline with that
+  // subject, or focus time on a study session with it, makes it grow. Plants only ever grow, never wilt.
+  // A new term presses this term's flowers into a bouquet for the Trophy Shelf and plants fresh seeds.
+  const GARDEN_STAGES = ['seed', 'sprout', 'leaves', 'bud', 'bloom', 'full'];
+  const GARDEN_STAGE_NAME = { seed: 'Seed', sprout: 'Sprout', leaves: 'Leaves', bud: 'Bud', bloom: 'Bloom', full: 'Full bloom' };
+  const GARDEN_AT = [0, 1, 3, 6, 10, 15]; // growth each stage starts at
+  const GARDEN_POINTS = { todo: 1, deadline: 3 }; // growth for each one finished
+  const GARDEN_FOCUS = 25; // and 1 for every 25 minutes of focus
+  const FLOWER_KINDS = ['daisy', 'tulip', 'bell', 'star', 'poppy', 'lavender', 'rose', 'sunny'];
+  const GARDEN_RECENT = 5; // the last few things a plant grew from
+  const MAX_BOUQUETS = 40;
+  const BOUQUET_NAME_MAX = 40;
 
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const str = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -139,6 +151,9 @@
       deadlines: [],
       habits: [],
       top3: { date: '', items: [], celebrated: '' }, // items: [{ kind: 'todo' | 'deadline', id }]
+      // plants: { tagId: { kind, todos, deadlines, focus, recent: [{ kind, title, at }] } }
+      // bouquets: past terms' flowers, pressed: [{ id, name, from, to, flowers: [{ name, color, kind, stage, todos, deadlines, focus }] }]
+      garden: { term: 1, since: Plan.dateKey(new Date(nowMs)), plants: {}, bouquets: [] },
       pet: {
         xp: 0,
         happiness: 80,
@@ -309,6 +324,8 @@
     s.holidays = cleanHolidays(s.holidays);
     s.google = cleanGoogle(s.google, s.tags);
     s.top3 = cleanTop3(s.top3);
+    s.garden = cleanGarden(s.garden, s.tags, nowMs);
+    if (s.focus.tagId != null && !s.tags.some((t) => t.id === s.focus.tagId)) delete s.focus.tagId;
     for (const list of [s.todos, s.deadlines]) for (const x of list) if (isObj(x) && 'steps' in x) x.steps = cleanSteps(x.steps);
     for (const p of Game.PET_ORDER) if (!canWear(s, p, s.settings.petDesigns[p])) s.settings.petDesigns[p] = Game.PET_DESIGNS[p][0];
     return s;
@@ -376,6 +393,85 @@
     }
     return out;
   }
+  // ---------- the subject garden ----------
+  const count = (v, max) => int(v, 0, max, 0);
+  /** A flower kind nobody else in the bed has yet (or the least used one, once every kind is taken). */
+  function freeKind(used) {
+    const n = (k) => used.filter((u) => u === k).length;
+    return FLOWER_KINDS.slice().sort((a, b) => n(a) - n(b) || FLOWER_KINDS.indexOf(a) - FLOWER_KINDS.indexOf(b))[0];
+  }
+  function cleanPlant(p) {
+    const src = isObj(p) ? p : {};
+    const recent = (Array.isArray(src.recent) ? src.recent : [])
+      .filter((r) => isObj(r) && ['todo', 'deadline', 'focus'].includes(r.kind))
+      .map((r) => ({ kind: r.kind, title: str(r.title, 120), at: Number(r.at) || 0 }))
+      .slice(-GARDEN_RECENT);
+    return { kind: FLOWER_KINDS.includes(src.kind) ? src.kind : null, todos: count(src.todos, 1e6), deadlines: count(src.deadlines, 1e6), focus: count(src.focus, 1e8), recent };
+  }
+  /** One flower in a pressed bouquet. */
+  function cleanFlower(f) {
+    if (!isObj(f) || !str(f.name, 40)) return null;
+    return {
+      name: str(f.name, 40), color: isColor(f.color) ? f.color : TAG_COLORS[0], kind: FLOWER_KINDS.includes(f.kind) ? f.kind : FLOWER_KINDS[0],
+      stage: int(f.stage, 1, GARDEN_STAGES.length - 1, 1), todos: count(f.todos, 1e6), deadlines: count(f.deadlines, 1e6), focus: count(f.focus, 1e8),
+    };
+  }
+  /** Every subject has a plant (a seed to start with), each with its own kind of flower. */
+  function cleanGarden(g, tags, nowMs) {
+    const src = isObj(g) ? g : {};
+    const out = { term: int(src.term, 1, 999, 1), since: Plan.isKey(src.since) ? src.since : Plan.dateKey(new Date(nowMs)), plants: {}, bouquets: [] };
+    const old = isObj(src.plants) ? src.plants : {};
+    const list = (Array.isArray(tags) ? tags : []).filter((t) => isObj(t) && t.id);
+    for (const t of list) out.plants[t.id] = cleanPlant(old[t.id]);
+    for (const t of list) {
+      const p = out.plants[t.id];
+      if (!p.kind) p.kind = freeKind(Object.values(out.plants).map((x) => x.kind).filter(Boolean));
+    }
+    const seen = new Set();
+    for (const b of Array.isArray(src.bouquets) ? src.bouquets : []) {
+      if (!isObj(b)) continue;
+      const flowers = (Array.isArray(b.flowers) ? b.flowers : []).map(cleanFlower).filter(Boolean).slice(0, 40);
+      let id = b.id ? String(b.id).slice(0, 40) : uid();
+      while (seen.has(id)) id += 'x';
+      seen.add(id);
+      if (flowers.length) out.bouquets.push({ id, name: str(b.name, BOUQUET_NAME_MAX) || 'A term', from: Plan.isKey(b.from) ? b.from : '', to: Plan.isKey(b.to) ? b.to : '', flowers });
+    }
+    out.bouquets = out.bouquets.slice(-MAX_BOUQUETS);
+    return out;
+  }
+  /** How much a plant has grown: 1 for each to-do, 3 for each deadline, 1 for every 25 minutes of focus. */
+  function gardenPoints(p) {
+    if (!p) return 0;
+    return (p.todos || 0) * GARDEN_POINTS.todo + (p.deadlines || 0) * GARDEN_POINTS.deadline + Math.floor((p.focus || 0) / GARDEN_FOCUS);
+  }
+  /** Which stage that is: 0 (seed) to 5 (full bloom). */
+  function gardenStage(points) {
+    let i = 0;
+    while (i + 1 < GARDEN_AT.length && points >= GARDEN_AT[i + 1]) i++;
+    return i;
+  }
+  /** The plant for a subject, made (as a seed) if it isn't there yet. */
+  function plantFor(s, tagId) {
+    if (!tagId || !s.tags.some((t) => t.id === tagId)) return null;
+    const plants = s.garden.plants;
+    if (!plants[tagId]) plants[tagId] = Object.assign(cleanPlant(null), { kind: freeKind(Object.values(plants).map((p) => p.kind)) });
+    return plants[tagId];
+  }
+  /** Something with a subject got done: its plant grows (and says so when it reaches a new stage). */
+  function grow(s, tagId, kind, title, c, minutes) {
+    const p = plantFor(s, tagId);
+    if (!p) return;
+    const before = gardenStage(gardenPoints(p));
+    if (kind === 'focus') p.focus += Math.max(0, Math.round(minutes) || 0);
+    else p[kind === 'deadline' ? 'deadlines' : 'todos']++;
+    p.recent = p.recent.concat({ kind, title: str(title, 120), at: c.nowMs }).slice(-GARDEN_RECENT);
+    const after = gardenStage(gardenPoints(p));
+    if (after > before) {
+      const tag = s.tags.find((t) => t.id === tagId);
+      c.fx.push({ type: 'grow', tagId, name: tag.name, color: tag.color, flower: p.kind, stage: GARDEN_STAGES[after], stageName: GARDEN_STAGE_NAME[GARDEN_STAGES[after]] });
+    }
+  }
+
   /** A to-do's or deadline's steps: short, at most MAX_STEPS. */
   function cleanSteps(list) {
     const out = [];
@@ -647,6 +743,7 @@
     addXp(s, 10);
     cheer(s, 3, c);
     c.fx.push({ type: 'reward', source: 'todo', title: t.text, treats: giveTreats(s, 1), xp: 10 });
+    grow(s, t.tagId, 'todo', t.text, c);
   }
 
   function completeDeadline(s, d, c) {
@@ -659,6 +756,7 @@
     addXp(s, 25);
     cheer(s, 5, c);
     c.fx.push({ type: 'reward', source: 'deadline', title: d.title, treats: giveTreats(s, 2), xp: 25 });
+    grow(s, d.tagId, 'deadline', d.title, c);
   }
 
   function findTag(s, name) {
@@ -672,6 +770,7 @@
     if (found) return found;
     const tag = { id: uid(), name: n, color: isColor(color) ? color : TAG_COLORS[s.tags.length % TAG_COLORS.length] };
     s.tags.push(tag);
+    plantFor(s, tag.id); // a new subject: a seed in the flower bed
     return tag;
   }
 
@@ -900,6 +999,8 @@
       s.tags = s.tags.filter((t) => t.id !== a.id);
       for (const list of [s.events, s.todos, s.deadlines]) list.forEach((x) => { if (x.tagId === a.id) x.tagId = null; });
       if (s.google.tagId === a.id) s.google.tagId = null;
+      delete s.garden.plants[a.id];
+      if (s.focus.tagId === a.id) delete s.focus.tagId;
     },
 
     // Reminders: add a ready-made one or your own, change how often, or take one away.
@@ -1213,9 +1314,13 @@
       }
     },
 
+    // A focus session can have a subject (a study session from your calendar): its time grows that subject's plant.
+    // The subject stays for the rounds after it, until you stop.
     'focus/start'(s, a, c) {
       const mins = s.settings.focus.work;
+      const tagId = 'tagId' in a ? (a.tagId && s.tags.some((t) => t.id === a.tagId) ? a.tagId : null) : s.focus.tagId || null;
       s.focus = { phase: 'work', endsAt: c.nowMs + mins * 60000, remaining: null, paused: false, round: s.focus.round || 0, minutes: mins };
+      if (tagId) s.focus.tagId = tagId;
       c.fx.push({ type: 'focus', phase: 'work', minutes: mins });
     },
     'focus/pause'(s, a, c) {
@@ -1235,7 +1340,7 @@
     },
     'focus/skip'(s, a, c) {
       if (s.focus.phase === 'work') startBreak(s, c);
-      else if (s.focus.phase !== 'idle') s.focus = { phase: 'idle', endsAt: null, remaining: null, paused: false, round: s.focus.round };
+      else if (s.focus.phase !== 'idle') s.focus = Object.assign({ phase: 'idle', endsAt: null, remaining: null, paused: false, round: s.focus.round }, s.focus.tagId ? { tagId: s.focus.tagId } : {});
     },
     'focus/tick'(s, a, c) {
       const f = s.focus;
@@ -1249,10 +1354,12 @@
         cheer(s, 5, c);
         f.round = (f.round || 0) + 1;
         const treats = giveTreats(s, 1);
+        if (f.tagId) grow(s, f.tagId, 'focus', 'Focus session', c, m);
         startBreak(s, c);
         c.fx.push({ type: 'focus-done', minutes: m, treats, breakMinutes: s.focus.minutes, phase: s.focus.phase });
       } else {
         s.focus = { phase: 'idle', endsAt: null, remaining: null, paused: false, round: f.round };
+        if (f.tagId) s.focus.tagId = f.tagId;
         c.fx.push({ type: 'break-done' });
       }
     },
@@ -1371,6 +1478,22 @@
       c.fx.push({ type: 'imported', count: added, skipped, fileName: str(a.fileName, 80) });
     },
 
+    // A new term: this term's flowers are pressed into a bouquet for the Trophy Shelf, and every subject starts again
+    // as a seed (the same kind of flower as before). Nothing to press yet? Then there's nothing to start.
+    'garden/new-term'(s, a, c) {
+      const g = s.garden;
+      const flowers = s.tags.map((t) => ({ t, p: g.plants[t.id] })).filter(({ p }) => p && gardenPoints(p) > 0)
+        .map(({ t, p }) => ({ name: t.name, color: t.color, kind: p.kind, stage: gardenStage(gardenPoints(p)), todos: p.todos, deadlines: p.deadlines, focus: p.focus }));
+      if (!flowers.length) return;
+      const name = str(a.name, BOUQUET_NAME_MAX) || `Term ${g.term}`;
+      const bouquet = { id: uid(), name, from: g.since, to: c.today, flowers: flowers.slice(0, 40) };
+      g.bouquets = g.bouquets.concat(bouquet).slice(-MAX_BOUQUETS);
+      for (const id of Object.keys(g.plants)) g.plants[id] = Object.assign(cleanPlant(null), { kind: g.plants[id].kind });
+      g.term += 1;
+      g.since = c.today;
+      c.fx.push({ type: 'new-term', name, flowers: bouquet.flowers.length });
+    },
+
     'system/fired'(s, a, c) {
       s.fired[String(a.key)] = c.today;
       const cutoff = Plan.addDays(c.today, -2);
@@ -1384,7 +1507,9 @@
     const round = s.focus.round || 0;
     const long = round > 0 && round % f.longEvery === 0;
     const mins = long ? f.long : f.short;
+    const tagId = s.focus.tagId;
     s.focus = { phase: long ? 'long' : 'short', endsAt: c.nowMs + mins * 60000, remaining: null, paused: false, round, minutes: mins };
+    if (tagId) s.focus.tagId = tagId;
   }
 
   function checkAchievements(s, fx, nowMs) {
@@ -1488,6 +1613,24 @@
   }
 
   /**
+   * The flower bed, one plant per subject in your subjects' order:
+   * [{ tag, plant, points, stage (0 to 5), stageId, stageName, next: { stageName, need } | null }]
+   */
+  function gardenPlants(s) {
+    const plants = (s.garden && s.garden.plants) || {};
+    return s.tags.map((tag, i) => {
+      const plant = plants[tag.id] || Object.assign(cleanPlant(null), { kind: FLOWER_KINDS[i % FLOWER_KINDS.length] });
+      const points = gardenPoints(plant);
+      const stage = gardenStage(points);
+      const up = stage + 1 < GARDEN_STAGES.length ? stage + 1 : null;
+      return {
+        tag, plant, points, stage, stageId: GARDEN_STAGES[stage], stageName: GARDEN_STAGE_NAME[GARDEN_STAGES[stage]],
+        next: up == null ? null : { stageName: GARDEN_STAGE_NAME[GARDEN_STAGES[up]], need: GARDEN_AT[up] - points, from: GARDEN_AT[stage], to: GARDEN_AT[up] },
+      };
+    });
+  }
+
+  /**
    * Study mode: your companion studies with you ('laptop' or 'book') on the desktop and by the focus timer.
    * It has its own switch and counts no focus time. Returns '' when it's off.
    */
@@ -1498,6 +1641,7 @@
   return {
     TAG_COLORS, HOTKEYS, LEADS, EVENT_LEAD, eventLead, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, CALL_SOUNDS, CALL_SOUND_KINDS, studyingWith, BLASTER_WAVES, BLASTER_LEVELS, BLASTER_TOP, blasterTimes, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
     TOP3_MAX, MAX_STEPS, STEP_MAX, top3For, EXAM_DAYS,
+    GARDEN_STAGES, GARDEN_STAGE_NAME, GARDEN_AT, GARDEN_POINTS, GARDEN_FOCUS, FLOWER_KINDS, MAX_BOUQUETS, BOUQUET_NAME_MAX, gardenPoints, gardenStage, gardenPlants,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,
     tagOf, todosFor, upcomingDeadlines, activeOutfit, weekRecap,
   };

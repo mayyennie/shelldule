@@ -77,7 +77,7 @@
     ['sit', 'chair', "Click the SEAT and I'll sit down. You can also drag me onto it! I sit still there, so pats are easy."],
     ['ball', 'ball', "Wanna play? Drag the ball and let go to throw it. I'll bring it back!"],
     ['feed', 'tray', "I'm a little hungry... Drag a snack from your tray and hold it out for me!"],
-    ['goal', 'goal', "Click the goal and we'll play a penalty shootout!"],
+    ['garden', 'garden', 'This is our flower bed! Each subject grows a flower when you finish its to-dos. Click it to see them up close.'],
   ];
   const HELP_UNTIL = 5; // the light bulb stays on the yard until this level
   const HELP = [
@@ -87,7 +87,8 @@
     ['Sit', 'Click the SEAT'],
     ['Fetch', 'Throw the toy. NAME brings it back'],
     ['Snack', 'Hold one out, wave it, or let go to drop it'],
-    ['Games', 'Click the goal, or open Play Corner'],
+    ['Garden', 'Click the flower bed to see your subjects grow'],
+    ['Games', 'Open Play Corner'],
   ];
   let modal = null; // the open edit form, if any
 
@@ -181,6 +182,10 @@
         if (view.tab === 'home') yard.say(fx.reached || h ? G.pick(G.LINES.waterGoal, st().userName) : `${G.pick(G.LINES.waterLog, st().userName)} ${A.mlText(fx.total)} today.`, 3200);
       }
       else if (fx.type === 'step' && fx.allDone) toast(`All steps done! Tick off “${fx.title}” when you're ready.`);
+      else if (fx.type === 'grow') {
+        toast(window.Garden.growLine(fx));
+        if (view.tab === 'home') yard.grew(fx.tagId, window.Garden.growLine(fx));
+      }
     }
     return res;
   }
@@ -1164,6 +1169,7 @@
           </div>`).join('')}</div>
       </section>` : ''}
       ${shelf}
+      ${window.Garden.shelfHTML(state)}
       ${cats}`;
   }
 
@@ -1676,9 +1682,22 @@
       if (snack.ghost) snack.ghost.remove();
       snack = null;
     },
-    onGoal: () => api.command('openGame'),
+    onGarden: (tagId) => openGarden(tagId),
     onTip: (id) => tipDone(id),
   });
+
+  // The subject garden, up close: opened from the flower bed in the yard.
+  const garden = window.Garden.create({
+    getState: () => state,
+    act,
+    close: () => closeModal(),
+    addTodo: (tagId) => openItem('todo', null, { tagId }),
+  });
+  function openGarden(tagId) {
+    modal = { type: 'garden' };
+    openModal('');
+    garden.mount(modalRoot.querySelector('.modal'), tagId);
+  }
 
   // Snacks: drag one from the tray into the yard and hold it out (they follow it about, jump for it
   // and nibble it from your hand), let go to drop it, or click to toss it next to your companion.
@@ -1850,6 +1869,7 @@
   function closeModal() {
     modalRoot.innerHTML = '';
     modal = null;
+    garden.closed();
   }
 
   /** Fill a free spot: choose who moves in. */
@@ -2073,7 +2093,7 @@
       };
       data.repeat = data.repeat || { type: 'none' };
     } else if (kind === 'todo') {
-      data = item ? Object.assign({}, item, { title: item.text }) : { title: '', date, time: null, priority: 'normal', tagId: null, notes: '' };
+      data = item ? Object.assign({}, item, { title: item.text }) : { title: '', date, time: null, priority: 'normal', tagId: defaults.tagId || null, notes: '' };
     } else {
       data = item ? Object.assign({}, item) : { title: '', date: defaults.date || P.addDays(today(), 7), time: null, priority: 'normal', tagId: null, notes: '' };
     }
@@ -3038,6 +3058,7 @@
     state = s;
     render();
     redrawTop3();
+    if (modal && modal.type === 'garden') garden.refresh();
     const f = s.focus;
     if (view.tab !== 'focus' || (was.phase === f.phase && was.paused === f.paused)) return;
     if (f.phase === 'idle') focusCheer(was.phase === 'work' ? 'Great session! Rest up.' : 'Nice work today!');

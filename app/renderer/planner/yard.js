@@ -1,8 +1,8 @@
-// The Home page's little yard: a pixel house with plants, a path, a toy and a mini goal.
+// The Home page's little yard: a pixel house with plants, a path, a toy and the subject flower bed.
 // Your companion walks out of the house and wanders about. Play with the mouse:
 // rub to pat, click to boop, drag them onto the bench (or click the bench) to sit,
 // throw the toy (they catch it, carry it back and toss it to you), wave a snack about
-// (they follow it, jump for it or nibble it from your hand), click the goal for a shootout.
+// (they follow it, jump for it or nibble it from your hand), click the flower bed to see your subject garden.
 (function () {
   const S = window.LCSprites;
   const G = window.LCGame;
@@ -135,8 +135,8 @@
         wall: '#241e40', wallShade: '#1b1631', line: css(c.accent), roof: '#2b2350', roofShade: '#221c40',
         door: '#2e2550', doorDark: '#221b3d', knob: css(c.accent2), inside: '#07060d', mat: css(c.accent),
         win: '#ffe39a', winGlow: 'rgba(255, 227, 154, 0.22)', frame: css(c.accent),
-        leaf: css(c.ok), leafDark: mix(c.ok, [10, 30, 25], 0.55), pot: '#3a2350', potDark: '#2a1a3d', petal: css(c.accent), petal2: css(c.accent2), petalMid: '#ffe14d',
-        stone: '#272044', stoneDark: '#1d1836', post: '#ece8ff', net: '#2f2850', postLine: css(c.accent),
+        leaf: css(c.ok), leafDark: mix(c.ok, [10, 30, 25], 0.55), pot: '#3a2350', potDark: '#2a1a3d',
+        stone: '#272044', stoneDark: '#1d1836',
         moon: '#fff3b0', star: '#ffffff', star2: css(c.ink), smoke: 'rgba(200, 190, 255, 0.25)',
       } : {
         dark, skyTop: rgb(mix(c.soft, c.accent, 0.12)), skyBottom: c.bg,
@@ -145,8 +145,8 @@
         wall: '#fff6ea', wallShade: '#f5e3cf', line: '#7a5a4e', roof: css(c.accent), roofShade: mix(c.accent, c.ink, 0.3),
         door: '#dca684', doorDark: '#c48d69', knob: '#ffe39a', inside: '#5a3f3a', mat: css(c.accent2),
         win: '#d6ecff', winGlow: null, frame: '#7a5a4e',
-        leaf: '#8fd48a', leafDark: '#69b66b', pot: '#f0a989', potDark: '#d9876a', petal: css(c.accent), petal2: mix(c.accent, c.ink, 0.25), petalMid: '#ffd76e',
-        stone: '#efe1d3', stoneDark: '#dcc8b5', post: '#ffffff', net: '#e4e9f1', postLine: '#8a8fa8',
+        leaf: '#8fd48a', leafDark: '#69b66b', pot: '#f0a989', potDark: '#d9876a',
+        stone: '#efe1d3', stoneDark: '#dcc8b5',
         sun: '#ffe39a', sunRim: '#ffcf6a', cloud: '#ffffff', cloudShade: '#f1ecf4', smoke: 'rgba(255, 255, 255, 0.7)',
       };
       colors.night = !day;
@@ -285,26 +285,9 @@
       px(p1 - 1 + sway, GROUND - 13, 4, 3, C.leaf);
       px(p1 + 5 - sway, GROUND - 15, 4, 3, C.leaf);
       px(p1 + 2, GROUND - 17, 3, 3, C.leaf);
-      // a tulip and a little flower
-      const f = HX + 62;
-      px(f, GROUND - 12, 1, 12, C.leafDark);
-      px(f + 1, GROUND - 6, 2, 2, C.leaf);
-      px(f - 2 + sway, GROUND - 16, 5, 4, C.petal);
-      px(f - 1 + sway, GROUND - 17, 1, 1, C.petal);
-      px(f + 1 + sway, GROUND - 17, 1, 1, C.petal);
-      px(f - 1 + sway, GROUND - 13, 3, 1, C.petal2);
-      const g = HX + 68;
-      px(g, GROUND - 7, 1, 7, C.leafDark);
-      px(g - 1, GROUND - 9, 3, 3, C.petal2);
-      px(g, GROUND - 8, 1, 1, C.petalMid);
       // bush at the left edge
       px(HX - 7, GROUND - 6, 6, 6, C.leafDark);
       px(HX - 8, GROUND - 4, 3, 4, C.leaf);
-      // flowers near the goal
-      const r = W - 42;
-      px(r, GROUND - 5, 1, 5, C.leafDark);
-      px(r - 1, GROUND - 7, 3, 3, C.petal);
-      px(r, GROUND - 6, 1, 1, C.petalMid);
     }
 
     // The seat beside the plants: a garden bench, or furniture you've won. Click it (or drag your companion onto it) to sit.
@@ -312,7 +295,7 @@
     const seatPic = () => S.picture('seat', seatId()) || S.picture('seat', 'bench');
     const seatW = () => seatPic()[0].length;
     const seatH = () => seatPic().length;
-    const seatX = () => Math.max(HX + 56, Math.min(HX + 74, W - 62 - seatW())); // beside the flowers, clear of the goal
+    const seatX = () => HX + 61; // next to the potted plant by the house
     const seatPetX = () => seatX() + Math.round(seatW() / 2) - 16;
     const seatLift = () => G.SEATS[seatId()].lift;
     const seatWord = () => G.SEATS[seatId()].short;
@@ -323,22 +306,79 @@
       for (let j = 0; j < g.length; j++) for (let i = 0; i < g[j].length; i++) if (g[j][i]) px(x0 + i, y0 + j, 1, 1, g[j][i]);
     }
 
-    const GOAL_W = 24;
-    const GOAL_H = 18;
-    const goalX = () => W - 30;
-    function drawGoal() {
-      const C = colors;
-      const gx = goalX();
-      const gy = GROUND - GOAL_H;
-      px(gx, gy, GOAL_W, GOAL_H, C.net);
-      for (let x = gx + 2; x < gx + GOAL_W; x += 3) px(x, gy, 1, GOAL_H, C.dark ? '#3a3360' : '#d2dae6');
-      for (let y = gy + 2; y < GROUND; y += 3) px(gx, y, GOAL_W, 1, C.dark ? '#3a3360' : '#d2dae6');
-      px(gx - 2, gy - 2, GOAL_W + 4, 3, C.postLine);
-      px(gx - 2, gy - 2, 3, GOAL_H + 2, C.postLine);
-      px(gx + GOAL_W - 1, gy - 2, 3, GOAL_H + 2, C.postLine);
-      px(gx - 1, gy - 1, GOAL_W + 2, 1, C.post);
-      px(gx - 1, gy - 1, 1, GOAL_H + 1, C.post);
-      px(gx + GOAL_W, gy - 1, 1, GOAL_H + 1, C.post);
+    // The subject garden's flower bed: a wooden planter on the right, one plant for each subject.
+    // Click it (or one of its plants) to open the garden. Plants only ever grow.
+    const BED = { h: 6, pad: 4, gap: 12, minGap: 9, sign: 9 }; // gap: room for each plant
+    const WOOD = { line: '#7a5a4e', top: '#5a3f3a', wood: '#f2c79a', woodDark: '#d99f70', soil: '#8a5a3a', soilDark: '#6e4634' };
+    /** Where the bed and its plants are: { x0, x1, plants: [{ tagId, name, x, stage, kind, color }], more }. */
+    function bedLayout() {
+      const bed = A.gardenPlants(state());
+      const right = W - 5;
+      const room = right - (seatX() + seatW() + 12) - BED.sign - BED.pad * 2;
+      const fit = Math.max(1, Math.floor(room / BED.minGap));
+      // No room for them all: the most grown ones, still in your subjects' order.
+      const shown = bed.length <= fit ? bed : bed.map((p, i) => ({ p, i })).sort((a, b) => b.p.points - a.p.points || a.i - b.i).slice(0, fit).sort((a, b) => a.i - b.i).map((x) => x.p);
+      const gap = shown.length ? Math.max(BED.minGap, Math.min(BED.gap, Math.floor(room / shown.length))) : 0;
+      const width = BED.sign + BED.pad * 2 + Math.max(shown.length * gap, 14);
+      const x0 = right - width;
+      const first = x0 + BED.sign + BED.pad + Math.floor(gap / 2);
+      return {
+        x0, x1: right,
+        plants: shown.map((p, i) => ({ tagId: p.tag.id, name: p.tag.name, x: first + i * gap, stage: p.stage, stageName: p.stageName, kind: p.plant.kind, color: p.tag.color })),
+        more: bed.length - shown.length,
+      };
+    }
+    const plantCache = new Map();
+    function plantPic(kind, stage, color) {
+      const key = `${kind}:${stage}:${color}`;
+      if (!plantCache.has(key)) {
+        const c = document.createElement('canvas');
+        c.width = S.PLANT_W;
+        c.height = S.PLANT_H;
+        S.drawGrid(c.getContext('2d'), S.plant(kind, stage, color), 0, 0, 1);
+        if (plantCache.size > 120) plantCache.clear();
+        plantCache.set(key, c);
+      }
+      return plantCache.get(key);
+    }
+    let bedNow = null; // this frame's bed, for clicks and tips
+    function drawBed(now) {
+      const L = bedNow = bedLayout();
+      const soilY = GROUND - BED.h + 1; // the row the plants stand on
+      const x0 = L.x0;
+      const w = L.x1 - x0;
+      // the soil inside, then the plants, then the planks in front of their stems
+      px(x0 + BED.sign, soilY - 1, w - BED.sign, 2, WOOD.soilDark);
+      px(x0 + BED.sign + 1, soilY, w - BED.sign - 2, 1, WOOD.soil);
+      const sway = Math.floor(now / 1100) % 2;
+      L.plants.forEach((p, i) => {
+        const pic = plantPic(p.kind, p.stage, p.color);
+        const lean = p.stage >= 4 && (i + sway) % 2 ? 1 : 0; // a gentle nod in the breeze
+        ctx.drawImage(pic, p.x - S.PLANT_W / 2 + 0.5 + lean | 0, soilY - S.PLANT_H + 1);
+      });
+      px(x0 + BED.sign, GROUND - BED.h + 2, w - BED.sign, BED.h - 2, WOOD.line);
+      px(x0 + BED.sign + 1, GROUND - BED.h + 3, w - BED.sign - 2, BED.h - 4, WOOD.wood);
+      px(x0 + BED.sign + 1, GROUND - 2, w - BED.sign - 2, 1, WOOD.woodDark);
+      for (let x = x0 + BED.sign + 12; x < L.x1 - 4; x += 12) px(x, GROUND - BED.h + 3, 1, BED.h - 4, WOOD.woodDark);
+      // a little sign at the end, with a flower on it (and how many more are in the garden, if they don't all fit)
+      const sx = x0;
+      px(sx + 3, GROUND - 8, 1, 8, WOOD.line);
+      px(sx, GROUND - 15, 8, 7, WOOD.line);
+      px(sx + 1, GROUND - 14, 6, 5, WOOD.wood);
+      if (L.more > 0) {
+        px(sx + 2, GROUND - 12, 1, 1, WOOD.line); px(sx + 1, GROUND - 12, 1, 1, WOOD.line); px(sx + 2, GROUND - 13, 1, 1, WOOD.line); px(sx + 2, GROUND - 11, 1, 1, WOOD.line);
+        px(sx + 4, GROUND - 13, 1, 3, WOOD.line); px(sx + 5, GROUND - 13, 1, 3, WOOD.line);
+      } else {
+        px(sx + 3, GROUND - 13, 2, 1, '#ff8fb1'); px(sx + 2, GROUND - 12, 4, 1, '#ff8fb1'); px(sx + 3, GROUND - 12, 2, 1, '#ffd76e'); px(sx + 3, GROUND - 11, 2, 1, '#ff8fb1');
+      }
+    }
+    const bedSpot = () => bedNow || (bedNow = bedLayout()); // (before the first frame, work it out)
+    const onBed = (p) => { const L = bedSpot(); return p.x >= L.x0 - 1 && p.x <= L.x1 + 1 && p.y >= GROUND - 30 && p.y <= GROUND + 1; };
+    /** The plant under the cursor, if any. */
+    function plantAt(p) {
+      if (!onBed(p)) return null;
+      const tall = [5, 7, 12, 15, 19, 22]; // about how tall each stage stands
+      return bedSpot().plants.find((q) => Math.abs(p.x - q.x) <= 5 && p.y >= GROUND - BED.h - 2 - tall[q.stage]) || null;
     }
 
     function line(x0, y0, x1, y1, c) {
@@ -521,7 +561,7 @@
       const t = coach.target;
       if (t === 'pet') return { x: pet.x + 16, y: petY() + 20, hw: 13 };
       if (t === 'ball') { const c = toyAt(); return { x: c.x, y: c.y, hw: (toy.kind === 'feather' && !toy.held ? 7 : phys().r) + 2 }; }
-      if (t === 'goal') return { x: goalX() + GOAL_W / 2, y: GROUND - GOAL_H / 2, hw: GOAL_W / 2 + 2 };
+      if (t === 'garden') { const L = bedSpot(); return { x: (L.x0 + L.x1) / 2, y: GROUND - 10, hw: (L.x1 - L.x0) / 2 + 2 }; }
       if (t === 'chair') return { x: seatX() + seatW() / 2, y: GROUND - Math.round(seatH() / 2), hw: seatW() / 2 + 3 };
       if (typeof t === 'function') {
         const el = t();
@@ -670,11 +710,6 @@
           if (Math.abs(toy.vx) < 2 && toy.y >= floor && !toy.vy) toy.vx = 0;
           toy.moving = !(toy.vx === 0 && toy.vy === 0 && toy.y >= floor);
         } else toy.moving = false;
-        if (!toy.moving && toy.scored === false && toy.kind !== 'feather' && toy.x > goalX() && toy.x < goalX() + GOAL_W) {
-          toy.scored = true;
-          say('GOAL! What a shot!');
-          particle('star', toy.x - 3, GROUND - 14);
-        }
       }
       // a snack falling to the ground
       if (food) {
@@ -817,7 +852,6 @@
       toy.vx = (toy.x < W / 2 ? 1 : -1) * rand(18, 40);
       toy.vy = -rand(120, 150);
       toy.moving = true;
-      toy.scored = null;
       toy.from = null;
       jump(70);
       setFace({ eyes: 'happy', mouth: 'open' }, 900);
@@ -964,7 +998,6 @@
         ? Math.abs(p.x - toy.x) <= 9 && Math.abs(p.y - toy.y) <= 5
         : Math.hypot(p.x - toy.x, p.y - toy.y) <= phys().r + 4;
     };
-    const onGoal = (p) => p.x >= goalX() - 3 && p.x <= goalX() + GOAL_W + 3 && p.y >= GROUND - GOAL_H - 3 && p.y <= GROUND + 2;
     const onHouse = (p) => p.x >= HX - 1 && p.x <= HX + 47 && p.y >= GROUND - 46 && p.y <= GROUND;
 
     /** Asleep? Wake up and stay up for a minute. Returns true if this woke them. */
@@ -1049,9 +1082,10 @@
       if (onToy(p)) { canvas.style.cursor = 'grab'; }
       else if (over) { canvas.style.cursor = 'grab'; }
       else if (onChair(p)) { canvas.style.cursor = 'pointer'; }
-      else if (onGoal(p)) { canvas.style.cursor = 'pointer'; }
+      else if (onBed(p)) { canvas.style.cursor = 'pointer'; const pl = plantAt(p); canvas.title = pl ? `${pl.name}: ${pl.stageName.toLowerCase()}` : 'Subject garden'; }
       else if (onHouse(p)) { canvas.style.cursor = 'pointer'; }
       else { canvas.style.cursor = ''; }
+      if (!onBed(p) && canvas.title) canvas.title = '';
     });
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -1090,7 +1124,7 @@
       }
       // While they hold out a paw, a click anywhere near them is a fist bump.
       const isPet = onPet(p) || (pet.mode === 'bump' && Math.abs(p.x - (pet.x + 16)) < 22 && p.y > petY() - 4 && p.y < GROUND + 2);
-      press = { pet: isPet, chair: !isPet && onChair(p), goal: onGoal(p), house: onHouse(p), x: p.x, y: p.y, at: now };
+      press = { pet: isPet, chair: !isPet && onChair(p), bed: !isPet && onBed(p), plant: !isPet && plantAt(p), house: onHouse(p), x: p.x, y: p.y, at: now };
     });
 
     canvas.addEventListener('pointerup', (e) => {
@@ -1104,7 +1138,6 @@
           const near = (x, y) => x >= pet.x && x <= pet.x + 32 && y >= petY() - 4 && y <= GROUND;
           if (!['inside', 'exit', 'home', 'sleep', 'held', 'fall', 'eat', 'beg'].includes(pet.mode) && (near(toy.hx, toy.hy) || near(toy.x, toy.y))) { giveWand(now); return; }
           toy.moving = true;
-          toy.scored = null;
           if (pet.mode === 'pounce') {
             idle(now, 2000);
             if (toy.swats >= 3) { say(G.pick(['That was fun!', 'Again later?', '*pant pant* Fun!']), 2000); setFace({ eyes: 'happy', mouth: 'cat' }, 1200); }
@@ -1118,7 +1151,6 @@
         toy.vy = clamp((lastS.y - first.y) / dt, -320, 320);
         toy.moving = true;
         toy.thrown = true;
-        toy.scored = false;
         toy.from = clamp(first.x, PET_OUT, W - 20);
         toy.bats = 0;
         toy.batsWanted = 1 + Math.floor(Math.random() * 3);
@@ -1177,9 +1209,9 @@
         wake(now);
         walkTo(seatPetX(), 'tochair');
         say('Coming!', 1400);
-      } else if (pr.goal) {
-        hooks.onTip('goal');
-        hooks.onGoal();
+      } else if (pr.bed) {
+        hooks.onTip('garden');
+        hooks.onGarden(pr.plant ? pr.plant.tagId : null);
       } else if (pr.house) {
         if (['inside', 'home', 'exit', 'held', 'fall'].includes(pet.mode)) return;
         door.open = true;
@@ -1229,7 +1261,7 @@
       drawGround();
       drawHouse(t);
       drawPlants(t);
-      drawGoal();
+      drawBed(t);
       drawSeat();
       drawFood();
       drawPet(t);
@@ -1249,7 +1281,7 @@
       /** Put the yard into a placeholder on the page and keep it running. */
       mount(slot) {
         if (wrap.parentNode !== slot) slot.appendChild(wrap);
-        canvas.setAttribute('aria-label', `${name()}'s yard. Rub ${name()} to pat, click to boop, click the ${seatWord()} to sit, throw the toy to play fetch, or hold a snack out for them.`);
+        canvas.setAttribute('aria-label', `${name()}'s yard. Rub ${name()} to pat, click to boop, click the ${seatWord()} to sit, throw the toy to play fetch, hold a snack out for them, or click the flower bed to see your subject garden.`);
         if (!ro) resize();
         if (!running) { running = true; last = 0; requestAnimationFrame(frame); }
       },
@@ -1277,7 +1309,15 @@
       setSpecial(sp) { special = sp || null; },
       /** What's going on in the yard right now (for checking things by hand). */
       peek() { return { mode: pet.mode, x: Math.round(pet.x), lift: Math.round(pet.lift), jumping: pet.jumping, begging: pet.begging, toy: { kind: toy.kind, x: Math.round(toy.x), y: Math.round(toy.y), held: toy.held, carried: toy.carried, moving: toy.moving }, lure: !!lure, food: !!food, W }; },
-      /** Show a pop-up tip ({ text, target: 'pet'|'ball'|'goal'|() => element, step, total, onClose, yay }), or null to hide it. */
+      /** A subject's plant grew: a little sparkle over it, and a happy word from your companion. */
+      grew(tagId, text) {
+        const L = bedSpot();
+        const p = L.plants.find((q) => q.tagId === tagId);
+        const x = p ? p.x : (L.x0 + L.x1) / 2;
+        for (let i = 0; i < 4; i++) particle(i % 2 ? 'sparkle' : 'heart', x - 3 + rand(-4, 4), GROUND - 18 - rand(0, 8), { vy: -rand(8, 16), max: 1.4 });
+        if (text && pet.mode !== 'inside' && pet.mode !== 'sleep') { say(text, 3600); setFace({ eyes: 'happy', mouth: 'open', hop: true }, 1000); }
+      },
+      /** Show a pop-up tip ({ text, target: 'pet'|'ball'|'garden'|'chair'|() => element, step, total, onClose, yay }), or null to hide it. */
       coach(c) {
         const fresh = !coach || !c || coach.text !== c.text;
         coach = c || null;

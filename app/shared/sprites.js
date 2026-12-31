@@ -699,6 +699,152 @@
       '..........PPP..', '.........PPPPP.', 'sssssssssypppPP', '.........PPPPP.', '..........PPP..'] },
   };
 
+  // ---------- the subject garden: one plant per subject, its flower in the subject's colour ----------
+  // Flower heads use: P petal (the subject's colour), p its shade, h its highlight, y / Y a yellow middle,
+  // d a brown middle, g / G green. Each kind has a bud, a small flower (for the side shoot of a full bloom
+  // and for bouquets) and its flower. They're drawn from the bottom of the stem up.
+  const FLOWER_ART = {
+    daisy: {
+      bud: ['.hP.', 'hPPp', '.gG.'],
+      mini: ['.P.P.', 'PhyPP', '.PyP.', 'pP.Pp'],
+      bloom: ['...P.P...', '.P.PhP.P.', '..PPPPP..', 'PPPyyyPPp', '.hPyYyPp.', 'pPPyyyPpp', '..pPPPp..', '.p.pPp.p.', '...p.p...'],
+    },
+    tulip: {
+      bud: ['.h.', 'hPp', 'PPp', '.g.'],
+      mini: ['P.P.P', 'PhPPp', 'PPPPp', '.pPp.'],
+      bloom: ['P..P..P', 'Ph.P.Pp', 'PhPPPPp', 'PhPPPpp', 'PPPPPpp', '.PPPpp.', '..ppp..'],
+    },
+    bell: {
+      bud: ['.g.', 'hPp', 'PPp', '.p.'],
+      mini: ['..g..', '.hPp.', '.PPp.', 'PPPpp', 'p.y.p'],
+      bloom: ['...gGg...', '..g...G..', '.hPp.hPp.', '.PPp.PPp.', 'hPPpphPPp', 'PPPppPPpp', 'p.y.pp.yp'],
+    },
+    star: {
+      bud: ['.P.', 'hPp', 'pPp', '.g.'],
+      mini: ['..P..', 'PPhPP', '.PyP.', 'Pp.pP'],
+      bloom: ['....P....', '...hPp...', '...PPp...', 'PPPPyPPpp', '.hPyYyPp.', '..PPyPp..', '..PPpPp..', '.Pp...pp.', '.p.....p.'],
+    },
+    poppy: {
+      bud: ['hPp', 'PPp', 'gGg'],
+      mini: ['.hPp.', 'hPPPp', 'PPdPp', 'pPPpp', '.ppp.'],
+      bloom: ['..hPPp...', '.hPPPPpp.', 'hPPhPPPpp', 'PPPPddPPp', 'PPPddddPp', 'pPPPddPpp', '.pPPPPpp.', '..ppPpp..'],
+    },
+    lavender: {
+      bud: ['.h.', 'hP.', '.Pp', 'hP.', '.g.'],
+      mini: ['.h.', 'hPp', '.P.', 'hPp', '.P.'],
+      bloom: ['..h..', '.hP..', '.PPp.', 'hP.p.', '.PPp.', 'hP.Pp', '.PPp.', 'hPpPp', '.PPp.', '..P..'],
+    },
+    rose: {
+      bud: ['.hP.', 'hPpp', 'gPpG', '.gG.'],
+      mini: ['.hPp.', 'hPpPp', 'PpPPp', 'pPppp', '.ppp.'],
+      bloom: ['..hPPp..', '.hPPPPp.', 'hPpppPPp', 'PPpPPpPp', 'PPpPpPPp', 'pPPpPPpp', '.pPPPpp.', 'g.pppp.G'],
+    },
+    sunny: {
+      bud: ['P.P', 'PdP', 'gGg'],
+      mini: ['.P.P.', 'PPdPP', '.ddd.', 'PPdPP', '.p.p.'],
+      bloom: ['..P.P.P..', '.PhPPPPp.', 'PPPdddPPp', '.PddYddP.', 'PPdYddYPp', '.PdddddP.', 'pPPdddPpp', '.pPpppPp.', '..p.p.p..'],
+    },
+  };
+  const FLOWERS = Object.keys(FLOWER_ART);
+  const GREEN = { g: '#9be08f', G: '#5fb36a', s: '#4f9e5c', y: '#ffe27a', Y: '#f2a93b', d: '#8a5a3a', w: '#ffffff' };
+  const SEED = { m: '#b98a66', M: '#9c6f4f', b: '#f6dcb0', B: '#d9a46c' };
+  const PLANT_W = 13;
+  const PLANT_H = 24;
+  const STEM_AT = 6; // the stem's column
+  const STEM_H = [0, 3, 8, 11, 13, 14]; // how tall the stem is at each stage
+  function mixHex(a, b, t) {
+    const x = hexToRgba(a);
+    const y = hexToRgba(b);
+    return '#' + [0, 1, 2].map((i) => Math.round(x[i] + (y[i] - x[i]) * t).toString(16).padStart(2, '0')).join('');
+  }
+  const okHex = (c) => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c : '#ffb3c8');
+  /** A flower's colours, from its subject's colour. */
+  function flowerPal(color) {
+    const c = okHex(color);
+    return Object.assign({}, GREEN, { P: c, p: mixHex(c, '#5b3f3a', 0.28), h: mixHex(c, '#ffffff', 0.55) });
+  }
+  const LEAF_R = ['...gg', '.gggG', 'gGG..'];
+  const LEAF_L = LEAF_R.map((r) => Array.from(r).reverse().join(''));
+  const SPROUT = ['.gg...GG.', 'gggg.GGGG', '.ggg.GGG.', '...gsG...'];
+  const TIP = ['g.G', '.s.'];
+  const SEED_ROWS = ['.....bB....', '....bbBB...', '...mmmmmm..', '..mmMmmmMm.'];
+  const gridOf = (w, h) => Array.from({ length: h }, () => Array(w).fill(null));
+  /** Put text rows on a grid, with (x, y) as their top left. */
+  function stamp(g, rows, x, y, pal) { overlay(g, fromRows(rows, pal), x, y); }
+  /**
+   * One subject's plant: kind is a flower kind, stage 0 (seed) to 5 (full bloom), color the subject's colour.
+   * PLANT_W x PLANT_H; the bottom row stands on the soil.
+   */
+  function plant(kind, stage, color) {
+    const art = FLOWER_ART[kind] || FLOWER_ART.daisy;
+    const st = Math.max(0, Math.min(5, Math.round(stage) || 0));
+    const pal = flowerPal(color);
+    const g = gridOf(PLANT_W, PLANT_H);
+    const B = PLANT_H - 1;
+    if (st === 0) { stamp(g, SEED_ROWS, 1, PLANT_H - SEED_ROWS.length, SEED); return g; }
+    const top = B - STEM_H[st] + 1; // the stem's top row
+    for (let y = top; y <= B; y++) put(g, STEM_AT, y, GREEN.s);
+    if (st === 1) { stamp(g, SPROUT, STEM_AT - 4, top - 3, pal); return g; }
+    // leaves, low on the stem
+    stamp(g, LEAF_L, STEM_AT - 5, B - 4, pal);
+    stamp(g, LEAF_R, STEM_AT + 1, B - 7, pal);
+    if (st === 4) stamp(g, LEAF_L, STEM_AT - 5, B - 10, pal);
+    if (st === 2) { stamp(g, TIP, STEM_AT - 1, top - 1, pal); return g; }
+    // full bloom: one more leaf, and a side shoot with a small flower
+    if (st === 5) {
+      stamp(g, LEAF_R, STEM_AT + 1, B - 11, pal);
+      const sy = B - 6;
+      put(g, STEM_AT - 1, sy, GREEN.s); put(g, STEM_AT - 2, sy - 1, GREEN.s); put(g, STEM_AT - 3, sy - 2, GREEN.s);
+      const m = art.mini;
+      stamp(g, m, STEM_AT - 4 - Math.floor(m[0].length / 2) + 1, sy - 2 - m.length, pal);
+    }
+    const head = st === 3 ? art.bud : art.bloom;
+    stamp(g, head, STEM_AT - Math.floor(head[0].length / 2), top - head.length + 1, pal);
+    if (st === 5) { put(g, 1, top + 1, GREEN.w); put(g, 11, top - 4, GREEN.w); }
+    return g;
+  }
+  /** The tallest a plant gets at a stage (rows from the bottom with something in them). */
+  function plantHeight(g) {
+    const first = g.findIndex((row) => row.some(Boolean));
+    return first < 0 ? 0 : g.length - first;
+  }
+  /**
+   * A pressed bouquet: up to seven of a term's flowers (biggest first), tied with a ribbon, on a paper card.
+   * flowers: [{ kind, color, stage }]
+   */
+  const BOUQUET_W = 30;
+  const BOUQUET_H = 30;
+  function bouquet(flowers) {
+    const g = gridOf(BOUQUET_W, BOUQUET_H);
+    const paper = { o: '#c9ad8a', c: '#fbf1e1', e: '#efe0c8' };
+    for (let y = 0; y < BOUQUET_H; y++) {
+      for (let x = 0; x < BOUQUET_W; x++) {
+        const edge = x === 0 || y === 0 || x === BOUQUET_W - 1 || y === BOUQUET_H - 1;
+        g[y][x] = edge ? paper.o : (x + y) % 9 === 0 ? paper.e : paper.c;
+      }
+    }
+    const list = (flowers || []).slice().sort((a, b) => (b.stage || 0) - (a.stage || 0)).slice(0, 7);
+    const tie = { x: 15, y: 21 };
+    const spots = [[15, 7], [10, 9], [20, 9], [6, 13], [24, 13], [12, 4], [18, 4]].slice(0, Math.max(1, list.length));
+    // stems first, gathered at the ribbon
+    const stem = '#6aa86b';
+    list.forEach((f, i) => {
+      const [hx, hy] = spots[i];
+      const n = Math.max(1, Math.abs(hx - tie.x), Math.abs(hy + 2 - tie.y));
+      for (let k = 0; k <= n; k++) put(g, Math.round(hx + (tie.x - hx) * k / n), Math.round(hy + 2 + (tie.y - hy - 2) * k / n), stem);
+    });
+    for (let y = tie.y; y < BOUQUET_H - 2; y++) { put(g, tie.x - 1, y, stem); put(g, tie.x, y, stem); put(g, tie.x + 1, y, stem); }
+    list.forEach((f, i) => {
+      const [hx, hy] = spots[i];
+      const pal = flowerPal(mixHex(okHex(f.color), '#f6ead8', 0.18)); // pressed: a touch faded
+      const art = (FLOWER_ART[f.kind] || FLOWER_ART.daisy);
+      const head = (f.stage || 0) >= 4 ? art.mini : art.bud;
+      stamp(g, head, hx - Math.floor(head[0].length / 2), hy - Math.floor(head.length / 2), pal);
+    });
+    stamp(g, ['RR.RR', 'RrRrR', '.rRr.', 'R...R'], tie.x - 2, tie.y - 1, { R: '#ff8fb1', r: '#e8678f' });
+    return g;
+  }
+
   const picCache = new Map();
   function picture(kind, id) {
     const key = kind + ':' + id;
@@ -825,5 +971,6 @@
     return { width: w, height: h, data: out };
   }
 
-  return { W, H, DESIGNS, DEFAULT_DESIGN, FACE, OUTFIT_ART, TREAT_ART, FX_ART, PROPS, compose, spot, picture, outfitPicture, drawGrid, toRGBA, hexToRgba, build, fromRows };
+  return { W, H, DESIGNS, DEFAULT_DESIGN, FACE, OUTFIT_ART, TREAT_ART, FX_ART, PROPS, compose, spot, picture, outfitPicture, drawGrid, toRGBA, hexToRgba, build, fromRows,
+    FLOWERS, PLANT_W, PLANT_H, BOUQUET_W, BOUQUET_H, plant, plantHeight, bouquet, mixHex };
 });

@@ -53,16 +53,16 @@
       if (name === 'appInfo') return { version: 'web', packaged: false, platform: 'web', hotkey: 'Ctrl + Shift + Space', google: { ready: false, note: 'Google sign-in only works in the Windows app.' } };
       if (name.startsWith('google')) return { error: 'Google sign-in only works in the Windows app.' };
       if (name === 'exportData' || name === 'importData') return { error: 'Moving your data only works in the Windows app.' };
-      if (name === 'openGame') { location.href = `../games/${payload && ['blaster', 'memory'].includes(payload.game) ? payload.game : 'football'}.html?v=8071840`; return null; }
+      if (name === 'openGame') { location.href = `../games/${payload && ['blaster', 'memory'].includes(payload.game) ? payload.game : 'football'}.html?v=57daf7e`; return null; }
       // Back to where you came from, or to Play Corner if the game was opened straight from a link.
       if (name === 'closeGame') { if (history.length > 1) history.back(); else location.href = '../planner/planner.html#games'; return null; }
       // The study call takes over the page; Leave comes back to the Focus Nook.
-      if (name === 'openCall') { location.href = '../call/call.html?v=8071840'; return null; }
+      if (name === 'openCall') { location.href = '../call/call.html?v=57daf7e'; return null; }
       if (name === 'closeCall') { if (history.length > 1) history.back(); else location.href = '../planner/planner.html#focus'; return null; }
       if (name === 'addFeed' || name === 'syncFeeds') return { error: 'Calendar links only work in the Windows app. Here, you can drop an .ics file instead.' };
       if (name === 'openLink') { window.open(payload.url, '_blank', 'noopener'); return null; }
       // In the preview, the floating timer opens as a small browser pop-up.
-      if (name === 'popTimer') { window.open('../timer/timer.html?v=8071840', 'shelldule-timer', 'popup=yes,width=268,height=190'); return null; }
+      if (name === 'popTimer') { window.open('../timer/timer.html?v=57daf7e', 'shelldule-timer', 'popup=yes,width=268,height=190'); return null; }
       if (name === 'hideTimer') { if (window.name === 'shelldule-timer') window.close(); return null; }
       if (name === 'timerResize') { if (window.name === 'shelldule-timer') window.resizeTo(payload.width + window.outerWidth - window.innerWidth, payload.height + window.outerHeight - window.innerHeight); return null; }
       return null;
