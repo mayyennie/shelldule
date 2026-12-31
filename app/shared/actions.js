@@ -33,6 +33,7 @@
   const WATER_LOGS = 60; // drinks you can log in a day
   const WATER_XP = 5; // for reaching your goal (once a day)
   const HABIT_XP = 5; // for ticking a habit (once a day each)
+  const MEMORY_PAIRS = 8; // Snack pairs: 16 cards
   // "Drink water" is the habit your water fills in. Names an old habit might have for it:
   const WATER_HABIT = /^(drink(ing)?( some| more| enough)? water|water|hydrate|stay hydrated)$/i;
   const isWaterHabit = (h) => !!h && h.kind === 'water';
@@ -133,6 +134,7 @@
         playXp: { date: '', xp: 0 },
         lastWinPrize: '',
         lastBlasterPrize: '',
+        lastMemoryPrize: '',
       },
       unlocked: {
         treats: Object.keys(Game.TREATS).filter((t) => Game.TREATS[t].start),
@@ -158,6 +160,7 @@
         nightOwl: 0, earlyBird: 0, daily: {},
         footballGames: 0, footballWins: 0, goals: 0, saves: 0,
         blasterGames: 0, blasterWins: 0, gloomsCheered: 0, blasterBest: 0,
+        memoryGames: 0, memoryWins: 0, pairsFound: 0,
         top3Days: 0, stepsDone: 0,
         waterDays: 0, waterGoalDay: '', // days you reached your water goal, and the last one
       },
@@ -1027,6 +1030,26 @@
       }
       c.fx.push({ type: 'blaster', waves, cheered, result: win ? 'win' : 'lose', xp, treats });
     },
+    // Snack pairs: a memory game, taking turns with your companion. Play XP shares the daily cap;
+    // the first win of the day also earns a treat.
+    'game/memory'(s, a, c) {
+      const pairs = int(a.pairs, 0, MEMORY_PAIRS, 0);
+      const result = ['win', 'lose', 'draw'].includes(a.result) ? a.result : 'draw';
+      s.stats.memoryGames++;
+      s.stats.pairsFound += pairs;
+      if (result === 'win') s.stats.memoryWins++;
+      cheer(s, 8, c);
+      const px = s.pet.playXp.date === c.today ? s.pet.playXp : (s.pet.playXp = { date: c.today, xp: 0 });
+      const xp = Math.max(0, Math.min(30 - px.xp, 2 + pairs + (result === 'win' ? 4 : 0)));
+      px.xp += xp;
+      addXp(s, xp);
+      let treats = [];
+      if (result === 'win' && s.pet.lastMemoryPrize !== c.today) {
+        s.pet.lastMemoryPrize = c.today;
+        treats = giveTreats(s, 1);
+      }
+      c.fx.push({ type: 'memory', pairs, result, xp, treats });
+    },
     'pet/feed'(s, a, c) {
       const t = a.treat;
       if (!Game.TREATS[t]) return;
@@ -1339,7 +1362,7 @@
   }
 
   return {
-    TAG_COLORS, HOTKEYS, LEADS, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
+    TAG_COLORS, HOTKEYS, LEADS, NUDGES, NUDGE_EVERY, MAX_NUDGES, MEALS, MEAL_TIMES, MEAL_LABEL, JOURNAL_MAX, WATER, WATER_LIMITS, WATER_LOGS, WATER_XP, HABIT_XP, MEMORY_PAIRS, mlText, waterOn, waterHabit, isWaterHabit, NUDGE_LABEL_MAX, STUDY_PROPS, studyingWith, BLASTER_WAVES, TIMER_MIN, TIMER_MAX, MODES, MAX_FEEDS, uid, feedUrl, feedHost,
     TOP3_MAX, MAX_STEPS, STEP_MAX, top3For,
     defaultState, normalize, reduce, petsAllowed, canWear, freeSpots, boxesReady,
     tagOf, todosFor, upcomingDeadlines, activeOutfit, weekRecap,

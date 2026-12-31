@@ -175,7 +175,7 @@
     water: stat('waterDays'),
     planned: (s) => (s.stats.plannedDates || []).length, repeats: stat('repeatEvents'), imports: stat('imports'), tags: (s) => (s.tags || []).length,
     pats: stat('pats'), feeds: stat('feeds'), bumps: stat('fistBumps'), balls: stat('balls'),
-    footballWins: stat('footballWins'), goals: stat('goals'), saves: stat('saves'), blasterWins: stat('blasterWins'), glooms: stat('gloomsCheered'),
+    footballWins: stat('footballWins'), goals: stat('goals'), saves: stat('saves'), blasterWins: stat('blasterWins'), glooms: stat('gloomsCheered'), memoryWins: stat('memoryWins'),
     level: (s) => levelFromXp(s.pet.xp), pets: (s) => (s.unlocked.pets || []).length,
   };
   /** One series: [id, name, desc, goal, reward, unit?] rows, easiest first. */
@@ -362,6 +362,12 @@
       ['blaster_10', 'Sunshine legend', 'Clear all 5 waves in Snack Blaster 10 times', 10, ['treats', 15]],
       ['blaster_25', 'Rain stopper', 'Clear all 5 waves in Snack Blaster 25 times', 25, ['treats', 22]],
     ]),
+    ...series('play', 'memoryWins', [
+      ['memory_win', 'Sharp memory', 'Win a game of Snack pairs', 1, ['treats', 4]],
+      ['memory_5', 'Memory whiz', 'Win 5 games of Snack pairs', 5, ['treats', 8]],
+      ['memory_10', 'Never forgets', 'Win 10 games of Snack pairs', 10, ['treats', 12]],
+      ['memory_25', 'Memory champion', 'Win 25 games of Snack pairs', 25, ['treats', 20]],
+    ]),
     ...series('play', 'glooms', [
       ['glooms_100', 'Cheer squad', 'Cheer up 100 gloomies in Snack Blaster', 100, ['treats', 6]],
       ['glooms_500', 'Cloud buster', 'Cheer up 500 gloomies in Snack Blaster', 500, ['treats', 10]],
@@ -486,6 +492,9 @@
     blasterWin: ['We did it! The yard is all sunshine!', 'Team work! Every gloomy is smiling now!', 'Snack heroes! High five!', 'Snack heroes, {name}! High five!'],
     blasterLose: ['Phew, so many gloomies! Again?', 'Good try! We cheered up loads of them!', "They got grumpy-sneaky! Let's try again!", 'Good try, {name}! Again?'],
     footballLose: ['I won! Hehe, rematch?', 'Good game! You almost had me!', 'GG! Practice makes perfect!', 'Good game, {name}! Rematch?'],
+    memoryWin: ['You found the most pairs! Great memory!', 'Wow, you remembered so many!', 'You win! Your memory is amazing!', 'Great memory, {name}!'],
+    memoryLose: ['I found the most pairs! Hehe, again?', 'Good game! My memory was extra good today!', 'So close! Rematch?', 'Good game, {name}! Again?'],
+    memoryDraw: ['A draw! We remembered the same!', 'Even-steven! One more?', 'A draw, {name}! Great minds!'],
     footballDraw: ['A draw! We\'re both champions!', 'So close! Again?', 'A draw, {name}! We\'re both champions!'],
     // Meal check-ins: asked once around each meal time.
     breakfast: ['Good morning! Have you had breakfast yet?', 'Breakfast time! Did you eat something?', 'Morning! Did you have breakfast?', 'Have you had breakfast yet, {name}?'],

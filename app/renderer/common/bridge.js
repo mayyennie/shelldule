@@ -49,7 +49,7 @@
       if (name === 'openPlanner') { location.href = '../planner/planner.html#' + ((payload && payload.tab) || ''); return null; }
       if (name === 'petGetPos') return [0, 0];
       if (name === 'appInfo') return { version: 'web', packaged: false, platform: 'web', hotkey: 'Ctrl + Shift + Space' };
-      if (name === 'openGame') { location.href = `../games/${payload && payload.game === 'blaster' ? 'blaster' : 'football'}.html`; return null; }
+      if (name === 'openGame') { location.href = `../games/${payload && ['blaster', 'memory'].includes(payload.game) ? payload.game : 'football'}.html`; return null; }
       if (name === 'closeGame') { history.back(); return null; }
       if (name === 'addFeed' || name === 'syncFeeds') return { error: 'Calendar links only work in the Windows app. Here, you can drop an .ics file instead.' };
       if (name === 'openLink') { window.open(payload.url, '_blank', 'noopener'); return null; }

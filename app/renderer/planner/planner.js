@@ -60,6 +60,7 @@
     .map((m) => `<option value="${m}" ${m === every ? 'selected' : ''}>${m < 60 || m % 60 ? `${m} min` : `${m / 60} h`}</option>`).join('');
   const HABIT_IDEAS = ['Drink water', 'Read 20 min', 'Exercise', 'Review notes', 'Stretch', 'Journal', 'Sleep before 12'];
   const HOUR_PX = 46;
+  const TODO_MIN = 30; // how long a timed to-do looks on the schedule
 
   let state = await api.getState();
   let version = '';
@@ -279,9 +280,9 @@
   const stepsOpen = (kind, it, place = 'list') => view.openSteps.has(stepKey(place, kind, it.id));
 
   // ---------- shared rows ----------
-  function todoRow(t) {
+  function todoRow(t, drag) {
     const late = !t.done && t.date && t.date < today();
-    return `<li class="row ${t.done ? 'done' : ''} ${stepsOpen('todo', t) ? 'steps-open' : ''}">
+    return `<li class="row ${t.done ? 'done' : ''} ${stepsOpen('todo', t) ? 'steps-open' : ''}"${drag ? ` draggable="true" data-drag="todo:${t.id}" title="Drag onto the schedule to plan a time"` : ''}>
       <input type="checkbox" class="check" data-toggle-todo="${t.id}" ${t.done ? 'checked' : ''} aria-label="Done">
       <div class="main"><div class="title" data-a="edit-todo" data-id="${t.id}">${t.priority === 'high' ? '<span class="flag">! </span>' : ''}${esc(t.text)}</div>
         ${meta([
@@ -327,18 +328,21 @@
   function timeline(dayKey) {
     const evs = P.eventsOn(state.events, dayKey);
     const timed = evs.filter((e) => !e.allDay);
+    // To-dos and deadlines with a time sit on the schedule too. They're the same items, so a change shows everywhere.
+    const plan = state.todos.filter((x) => x.date === dayKey && x.time).map((x) => ({ kind: 'todo', x }))
+      .concat(state.deadlines.filter((x) => x.date === dayKey && x.time).map((x) => ({ kind: 'dl', x })));
+    const items = timed.map((e) => ({ e, s: P.toMinutes(e.start), en: P.toMinutes(e.end) }))
+      .concat(plan.map(({ kind, x }) => { const m = P.toMinutes(x.time); return { kind, x, s: m, en: Math.min(1440, m + TODO_MIN) }; }))
+      .sort((a, b) => a.s - b.s || b.en - a.en);
     let from = 7;
     let to = 22;
-    for (const e of timed) {
-      from = Math.min(from, Math.floor(P.toMinutes(e.start) / 60));
-      to = Math.max(to, Math.ceil(P.toMinutes(e.end) / 60));
+    for (const it of items) {
+      from = Math.min(from, Math.floor(it.s / 60));
+      to = Math.max(to, Math.ceil(it.en / 60));
     }
     to = Math.min(24, to);
 
-    // Side-by-side columns for events that overlap.
-    const items = timed
-      .map((e) => ({ e, s: P.toMinutes(e.start), en: P.toMinutes(e.end) }))
-      .sort((a, b) => a.s - b.s || b.en - a.en);
+    // Side-by-side columns for things that overlap.
     let group = [];
     let groupEnd = -1;
     const closeGroup = () => {
@@ -362,15 +366,24 @@
       hours.push(`<div class="hour" data-hour="${h}" title="Add an event at ${UI.time(state, P.fromMinutes(h * 60))}"><span class="lbl">${UI.time(state, P.fromMinutes(h * 60))}</span></div>`);
     }
     const blocks = items.map((it) => {
-      const e = it.e;
       const top = ((it.s - from * 60) / 60) * HOUR_PX;
       const h = Math.max(20, ((it.en - it.s) / 60) * HOUR_PX - 2);
       const w = 100 / it.cols;
+      const place = `top:${top}px;height:${h}px;left:calc(${it.col * w}% + 4px);width:calc(${w}% - 8px);`;
+      if (it.x) {
+        const x = it.x;
+        const dl = it.kind === 'dl';
+        const c = dl ? 'var(--danger)' : UI.tagColor(state, x.tagId);
+        return `<div class="event plan-ev ${dl ? 'dl-ev' : ''} ${x.done ? 'done' : ''}" draggable="true" data-drag="${it.kind}:${x.id}" title="${dl ? 'Due: ' : ''}${esc(dl ? x.title : x.text)} · ${esc(UI.time(state, x.time))} · drag to move" style="${place}${c ? `--c:${c}` : ''}">
+          <input type="checkbox" class="check" data-toggle-${dl ? 'dl' : 'todo'}="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done">
+          <b data-a="edit-${dl ? 'dl' : 'todo'}" data-id="${x.id}">${dl ? icon('flag') : ''}${x.priority === 'high' ? '<span class="flag">! </span>' : ''}${esc(dl ? x.title : x.text)}</b></div>`;
+      }
+      const e = it.e;
       const c = UI.tagColor(state, e.tagId);
       const when = `${UI.time(state, e.start)} – ${UI.time(state, e.end)}`;
       const extra = [when, P.describeRepeat(e.repeat), e.location].filter(Boolean).map(esc).join(' · ');
       return `<button class="event" data-a="edit-event" data-id="${e.id}" data-date="${dayKey}" title="${esc(e.title)} · ${esc(when)}"
-        style="top:${top}px;height:${h}px;left:calc(${it.col * w}% + 4px);width:calc(${w}% - 8px);${c ? `--c:${c}` : ''}">
+        style="${place}${c ? `--c:${c}` : ''}">
         <b>${esc(e.title)}</b>${h >= 34 ? `<span>${extra}</span>` : ''}</button>`;
     }).join('');
 
@@ -380,7 +393,7 @@
       const m = d.getHours() * 60 + d.getMinutes();
       if (m >= from * 60 && m < to * 60) now = `<div class="nowline" style="top:${((m - from * 60) / 60) * HOUR_PX}px"></div>`;
     }
-    return `<div class="timeline" style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
+    return `<div class="timeline" data-day="${dayKey}" data-from="${from}" data-to="${to}" style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
   }
 
   function pageToday() {
@@ -388,7 +401,8 @@
     const d = view.day;
     const evs = P.eventsOn(state.events, d);
     const allDay = evs.filter((e) => e.allDay);
-    const dueToday = state.deadlines.filter((x) => x.date === d && !x.done);
+    const dueToday = state.deadlines.filter((x) => x.date === d && !x.done && !x.time);
+    const planned = evs.length || state.todos.some((x) => x.date === d && x.time) || state.deadlines.some((x) => x.date === d && x.time);
     const todos = A.todosFor(state, d, t);
     const open = todos.filter((x) => !x.done);
     const done = todos.filter((x) => x.done);
@@ -411,22 +425,19 @@
       <div class="grid-2">
         <section class="card pad">
           <h2>${icon('clock')} Schedule</h2>
-          ${allDay.length || dueToday.length ? `<div class="allday">
-            ${dueToday.map((x) => `<button data-a="edit-dl" data-id="${x.id}" style="--c:var(--danger)">Due: ${esc(x.title)}${x.time ? ' · ' + UI.time(state, x.time) : ''}</button>`).join('')}
-            ${allDay.map((e) => `<button data-a="edit-event" data-id="${e.id}" data-date="${d}" ${colorStyle(UI.tagColor(state, e.tagId))}>${esc(e.title)}</button>`).join('')}
-          </div>` : ''}
-          ${evs.length ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
+          <div class="allday" data-drop-due="${d}">${dueToday.map((x) => `<button data-a="edit-dl" data-id="${x.id}" draggable="true" data-drag="dl:${x.id}" title="Drag onto the schedule to set a time" style="--c:var(--danger)">Due: ${esc(x.title)}</button>`).join('')}${allDay.map((e) => `<button data-a="edit-event" data-id="${e.id}" data-date="${d}" ${colorStyle(UI.tagColor(state, e.tagId))}>${esc(e.title)}</button>`).join('')}</div>
+          ${planned ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
           ${timeline(d)}
         </section>
         <div class="stack">
-          <section class="card pad">
+          <section class="card pad" data-drop-list="${d}">
             <h2>${icon('list')} To-dos <span class="count">${open.length}</span></h2>
             <form class="inline-form" data-form="todo">
               <input id="todo-new" class="grow" placeholder="Add a to-do${d === t ? '' : ' for ' + esc(fmt(d))}" autocomplete="off" maxlength="200" aria-label="New to-do">
               <button class="btn primary">${icon('plus')} Add</button>
             </form>
-            <ul class="rows">${open.map(todoRow).join('') || '<li class="empty">Your list is clear for now.</li>'}</ul>
-            ${done.length ? `<div class="group-title">Finished (${done.length})<span class="grow"></span><button class="btn ghost small" data-a="clear-done">Clear all finished</button></div><ul class="rows">${done.map(todoRow).join('')}</ul>` : ''}
+            <ul class="rows">${open.map((x) => todoRow(x, true)).join('') || '<li class="empty">Your list is clear for now.</li>'}</ul>
+            ${done.length ? `<div class="group-title">Finished (${done.length})<span class="grow"></span><button class="btn ghost small" data-a="clear-done">Clear all finished</button></div><ul class="rows">${done.map((x) => todoRow(x)).join('')}</ul>` : ''}
           </section>
           <section class="card pad">
             <h2>${icon('flag')} Coming up <span class="count">${soon.length}</span></h2>
@@ -452,12 +463,14 @@
     const cards = days.map((k) => {
       const evs = P.eventsOn(state.events, k);
       const dls = state.deadlines.filter((x) => x.date === k && !x.done);
-      const tds = state.todos.filter((x) => x.date === k).sort((a, b) => a.done - b.done);
-      const list = [
-        ...dls.map((x) => `<button class="wk-dl" data-a="edit-dl" data-id="${x.id}">${icon('flag')}<span><b>${esc(x.title)}</b>${x.time ? `<i>due ${UI.time(state, x.time)}</i>` : '<i>due by end of day</i>'}</span></button>`),
-        ...evs.map((e) => `<button class="wk-ev" data-a="edit-event" data-id="${e.id}" data-date="${k}" ${colorStyle(UI.tagColor(state, e.tagId))}><i>${e.allDay ? 'All day' : `${UI.time(state, e.start)} to ${UI.time(state, e.end)}`}${e.focus ? ' · focus timer' : ''}</i><b>${esc(e.title)}</b></button>`),
-        ...tds.map((x) => `<div class="wk-todo ${x.done ? 'done' : ''}"><input type="checkbox" class="check" data-toggle-todo="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done"><span data-a="edit-todo" data-id="${x.id}">${esc(x.text)}</span></div>`),
-      ];
+      const tds = state.todos.filter((x) => x.date === k);
+      // Everything in time order: deadlines due any time first, to-dos with no time last. Drag one to another day.
+      const rows = [
+        ...dls.map((x) => ({ at: x.time ? P.toMinutes(x.time) : -2, html: `<button class="wk-dl" data-a="edit-dl" data-id="${x.id}" draggable="true" data-drag="dl:${x.id}" title="Drag to another day">${icon('flag')}<span><b>${esc(x.title)}</b>${x.time ? `<i>due ${UI.time(state, x.time)}</i>` : '<i>due by end of day</i>'}</span></button>` })),
+        ...evs.map((e) => ({ at: e.allDay ? -1 : P.toMinutes(e.start), html: `<button class="wk-ev" data-a="edit-event" data-id="${e.id}" data-date="${k}" ${colorStyle(UI.tagColor(state, e.tagId))}><i>${e.allDay ? 'All day' : `${UI.time(state, e.start)} to ${UI.time(state, e.end)}`}${e.focus ? ' · focus timer' : ''}</i><b>${esc(e.title)}</b></button>` })),
+        ...tds.map((x) => ({ at: x.time ? P.toMinutes(x.time) : 1500 + x.done, html: `<div class="wk-todo ${x.done ? 'done' : ''}" draggable="true" data-drag="todo:${x.id}" title="Drag to another day"><input type="checkbox" class="check" data-toggle-todo="${x.id}" ${x.done ? 'checked' : ''} aria-label="Done"><span data-a="edit-todo" data-id="${x.id}">${x.time ? `<i>${UI.time(state, x.time)}</i>` : ''}${esc(x.text)}</span></div>` })),
+      ].sort((a, b) => a.at - b.at);
+      const list = rows.map((x) => x.html);
       // A day stays small: the first few things, then an arrow to see the rest (and all of a long note).
       const open = view.weekOpen.has(k);
       const note = state.journal[k] || '';
@@ -466,7 +479,7 @@
       const items = (open ? list : list.slice(0, WEEK_SHOW)).join('');
       // The day, its Add button and how you felt along the top; what's on that day underneath.
       const body = `${items ? `<div class="day-items">${items}</div>` : ''}${dayNote(k, note)}`;
-      return `<section class="card day ${k === t ? 'today' : ''} ${k < t ? 'past' : ''} ${open ? 'open' : ''} ${more ? 'has-more' : ''}">
+      return `<section data-drop-day="${k}" class="card day ${k === t ? 'today' : ''} ${k < t ? 'past' : ''} ${open ? 'open' : ''} ${more ? 'has-more' : ''}">
         <div class="day-top">
           <button class="day-head" data-a="open-day" data-date="${k}" title="Open this day"><b>${P.DAY_LONG[P.weekday(k)]}</b><span>${esc(fmt(k, { weekday: false }))}${k === t ? ' · today' : ''}</span></button>
           <button class="btn ghost small add" data-a="new-event" data-date="${k}" aria-label="Add to ${esc(fmt(k))}">${icon('plus')} Add</button>
@@ -1193,6 +1206,12 @@
         stats: x.footballGames ? `${x.footballWins} win${x.footballWins === 1 ? '' : 's'} · ${x.goals} goal${x.goals === 1 ? '' : 's'}` : 'Not played yet',
         art: `<img class="ball" src="${UI.iconURL('fx', 'football', 3)}" alt="">`,
       },
+      {
+        id: 'memory', name: 'Snack pairs', tag: 'Memory',
+        blurb: `Flip cards to find matching snacks, taking turns with ${name}. ${name} remembers too, so watch closely!`,
+        stats: x.memoryGames ? `${x.memoryWins} win${x.memoryWins === 1 ? '' : 's'} · ${x.pairsFound} pair${x.pairsFound === 1 ? '' : 's'} found` : 'New! Not played yet',
+        art: `<span class="mc mc1"></span><span class="mc mc2"><img src="${UI.iconURL('treat', 'donut', 3)}" alt=""></span><span class="mc mc3"><img src="${UI.iconURL('treat', 'donut', 3)}" alt=""></span><span class="mc mc4"></span>`,
+      },
     ];
     return `<div class="page-head">
         <div><h1>Play Corner</h1><div class="sub">Play with ${name} to earn XP. Win a game for a snack (once a day each).</div></div>
@@ -1207,7 +1226,7 @@
             <span class="gt-foot"><span class="gt-stats">${g.stats}</span><span class="btn primary small">${icon('game')} Play</span></span>
           </span>
         </button>`).join('')}</div>
-      <p class="sub games-more">More games are on the way!</p>`;
+`;
   }
 
   function tipNext() {
@@ -2321,15 +2340,92 @@
     if (e.key === '\\' && (e.ctrlKey || e.metaKey) && !narrow()) { e.preventDefault(); act({ type: 'settings/update', patch: { sidebarCollapsed: !st().sidebarCollapsed } }); }
   });
 
+  // Drag a to-do or deadline onto the schedule to give it a time, or onto another day in Week Ahead.
+  // Drag it off the schedule (onto the To-dos list or the Due row) to take its time off.
+  let drag = null; // { kind: 'todo' | 'dl', id }
+  let dragGrab = 0;
+  let hintEl = null;
+  const dragItem = () => drag && (drag.kind === 'dl' ? state.deadlines : state.todos).find((x) => x.id === drag.id);
+  document.addEventListener('dragstart', (e) => {
+    const el = e.target.closest && e.target.closest('[data-drag]');
+    if (!el || !e.dataTransfer) return;
+    const [kind, id] = el.dataset.drag.split(':');
+    drag = { kind, id };
+    const x = dragItem();
+    if (!x) { drag = null; return; }
+    // Moving a block on the schedule keeps it under the pointer where you grabbed it.
+    dragGrab = el.classList.contains('plan-ev') ? Math.max(0, e.clientY - el.getBoundingClientRect().top) : 0;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', x.text || x.title);
+    document.body.classList.toggle('drag-timed-dl', kind === 'dl' && !!x.time);
+    requestAnimationFrame(() => el.classList.add('dragging'));
+  });
+  document.addEventListener('dragend', () => {
+    drag = null;
+    dropHint(null);
+    document.body.classList.remove('drag-timed-dl');
+    document.querySelectorAll('.dragging').forEach((x) => x.classList.remove('dragging'));
+  });
+  // Where the dragged item would land: { el, date, time? }, or null.
+  function dropAt(e) {
+    const at = e.target.closest ? e.target : e.target.parentElement;
+    const x = dragItem();
+    if (!at || !x) return null;
+    const tl = at.closest('.timeline[data-day]');
+    if (tl) {
+      const from = Number(tl.dataset.from) * 60;
+      const to = Number(tl.dataset.to) * 60;
+      const y = e.clientY - dragGrab - tl.getBoundingClientRect().top;
+      const m = Math.max(from, Math.min(to - 15, Math.round((from + (y / HOUR_PX) * 60) / 15) * 15));
+      return { el: tl, date: tl.dataset.day, time: P.fromMinutes(m), top: ((m - from) / 60) * HOUR_PX };
+    }
+    const day = at.closest('[data-drop-day]');
+    if (day) return { el: day, date: day.dataset.dropDay };
+    const off = x.time && at.closest(drag.kind === 'dl' ? '[data-drop-due]' : '[data-drop-list]');
+    if (off) return { el: off, date: off.dataset.dropDue || off.dataset.dropList, time: null };
+    return null;
+  }
+  function dropHint(z) {
+    document.querySelectorAll('.drop-on').forEach((x) => { if (!z || x !== z.el) x.classList.remove('drop-on'); });
+    if (z) z.el.classList.add('drop-on');
+    if (!z || z.top == null) { if (hintEl) hintEl.remove(); return; }
+    if (!hintEl) { hintEl = document.createElement('div'); hintEl.className = 'drop-at'; }
+    if (hintEl.parentNode !== z.el) z.el.appendChild(hintEl);
+    hintEl.style.top = `${z.top}px`;
+    hintEl.style.height = `${(TODO_MIN / 60) * HOUR_PX - 2}px`;
+    hintEl.textContent = UI.time(state, z.time);
+  }
+  function dropItem(e) {
+    const z = dropAt(e);
+    const x = dragItem();
+    const dl = drag.kind === 'dl';
+    drag = null;
+    dropHint(null);
+    if (!z || !x) return;
+    const patch = { date: z.date };
+    if ('time' in z) patch.time = z.time;
+    if (patch.date === x.date && (!('time' in patch) || patch.time === (x.time || null))) return;
+    act({ type: dl ? 'deadline/update' : 'todo/update', id: x.id, patch });
+    const day = z.date === today() ? '' : `, ${fmt(z.date)}`;
+    toast(z.time ? `${dl ? 'Due at' : 'Planned for'} ${UI.time(state, z.time)}${day}.`
+      : 'time' in z ? (dl ? 'Due by end of day.' : 'Back on your list, no set time.') : `Moved to ${fmt(z.date)}.`);
+  }
+
   // Drop an .ics file anywhere on the window to bring its events in.
   const dropEl = document.getElementById('drop');
   const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
   let dragDepth = 0;
   document.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; dropEl.hidden = false; } });
   document.addEventListener('dragleave', (e) => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; dropEl.hidden = true; } });
-  document.addEventListener('dragover', (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = hasFiles(e) ? 'copy' : 'none'; });
+  document.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (!e.dataTransfer) return;
+    if (drag) { const z = dropAt(e); dropHint(z); e.dataTransfer.dropEffect = z ? 'move' : 'none'; return; }
+    e.dataTransfer.dropEffect = hasFiles(e) ? 'copy' : 'none';
+  });
   document.addEventListener('drop', (e) => {
     e.preventDefault();
+    if (drag) { dropItem(e); return; }
     dragDepth = 0;
     dropEl.hidden = true;
     const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];

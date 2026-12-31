@@ -1,6 +1,6 @@
 // Penalty shootout: take turns shooting and saving with your companion.
 // You aim with the mouse (it wobbles a little) and click to shoot; your companion dives to save.
-// Then your companion shoots and you move your gloves with the mouse. Their eyes might give it away...
+// Then your companion shoots and you slide your gloves with the mouse, even after the kick. Their eyes might give it away...
 (async function () {
   const api = window.companion;
   const G = window.LCGame;
@@ -37,14 +37,16 @@
 
   // ---------- match state ----------
   let m = null; // { you: [], pet: [], saves, turn }
-  let phase = 'intro'; // intro | aim | flight | runup | end
+  let phase = 'intro'; // intro | aim | flight | runup | save | end
   let aimStart = 0;
   let aimT = 0.5;
   let aimGoal = 0.5; // where you're pointing, from the mouse or arrow keys
   let lastFrame = 0;
   let keeper = null; // { from, to, start, dur, eyes, mouth, look }
   let shooter = null; // { start, dur, zone, look, kicked, eyes, mouth }
-  let gloves = null; // { x, y, from, to, start, dur, choice }
+  let gloves = null; // { from, to, start, dur, aim, shot }
+  const GLOVE_SPEED = 130; // how fast your gloves slide, in pitch pixels a second
+  const REACH = 12; // how close the gloves must be to the ball to stop it
   let ball = null; // { segs: [...], start }
   let cheerUntil = 0;
   let timers = [];
@@ -198,15 +200,19 @@
     lastFrame = now;
     if (phase === 'aim') {
       // Your aim follows the mouse, with a nervous little wobble that grows each kick.
-      const amp = Math.min(0.1, 0.045 + m.you.length * 0.008);
+      const amp = Math.min(0.08, 0.035 + m.you.length * 0.006);
       const k = (now - aimStart) / 1000;
       const wobble = Math.sin(k * 5.3) * amp + Math.sin(k * 11.7 + 1) * amp * 0.45;
       aimT = Math.max(-0.2, Math.min(1.2, aimGoal + wobble));
     }
-    if (phase === 'runup' && gloves && gloves.choice == null && gloves.aim != null) {
-      // Your gloves follow the mouse until the kick.
-      gloves.to.x += (gloves.aim - gloves.to.x) * Math.min(1, dt * 16);
+    if ((phase === 'runup' || phase === 'save') && gloves) {
+      // Your gloves follow the mouse (or arrow keys) until the ball gets there.
+      const d = (gloves.aim != null ? gloves.aim : gloves.to.x) - gloves.to.x;
+      gloves.to.x += Math.sign(d) * Math.min(Math.abs(d), dt * GLOVE_SPEED);
+      // As the ball comes, they rise or dip to meet it.
+      if (gloves.shot) gloves.to.y = 44 + (gloves.shot.ty - 3 - 44) * ease(clamp01((now - gloves.shot.start) / gloves.shot.dur));
       gloves.from = gloves.to;
+      gloves.start = 0;
     }
     draw(now);
     requestAnimationFrame(frame);
@@ -227,7 +233,7 @@
 
   function setHint(html) {
     hint.innerHTML = html || '';
-    canvas.style.cursor = phase === 'aim' ? 'crosshair' : phase === 'runup' ? 'ew-resize' : '';
+    canvas.style.cursor = phase === 'aim' ? 'crosshair' : phase === 'runup' || phase === 'save' ? 'ew-resize' : '';
   }
 
   function showBanner(text, kind) {
@@ -288,9 +294,9 @@
     const zone = t < 1 / 3 ? -1 : t < 2 / 3 ? 0 : 1;
     // The keeper reads you a little: they lean towards where you were aiming.
     const aimed = aimGoal < 1 / 3 ? -1 : aimGoal < 2 / 3 ? 0 : 1;
-    const dive = weighted([[-1, 0.38], [0, 0.24], [1, 0.38]].map(([z, w]) => [z, w + (z === aimed ? 0.14 : 0)]));
+    const dive = weighted([[-1, 0.38], [0, 0.24], [1, 0.38]].map(([z, w]) => [z, w + (z === aimed ? 0.1 : 0)]));
     const nearPost = t < 0.09 || t > 0.91;
-    const saved = !wide && dive === zone && Math.random() < (nearPost ? 0.4 : 0.8);
+    const saved = !wide && dive === zone && Math.random() < (nearPost ? 0.35 : 0.7);
     const tx = GOAL.left + t * (GOAL.right - GOAL.left);
     const ty = rand(36, 60);
     const now = performance.now();
@@ -341,53 +347,56 @@
     const dur = Math.max(1150, 1700 - m.pet.length * 80);
     shooter = { start: performance.now(), dur, zone, look, kicked: false, eyes: 'open', mouth: 'smile' };
     const start = { x: 80, y: 44 };
-    gloves = { from: start, to: { ...start }, start: 0, dur: 1, choice: null, aim: null };
+    gloves = { from: start, to: { ...start }, start: 0, dur: 1, aim: null, shot: null };
     renderScore();
     const sudden = m.pet.length >= ROUNDS ? ' Sudden death!' : '';
-    setHint(`${esc(petName())} shoots!${sudden} Move your mouse to guard a side, click to dive early <span class="keys">(or <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd>)</span>`);
+    setHint(`${esc(petName())} shoots!${sudden} Slide your gloves with the mouse and catch the ball <span class="keys">(or <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd>)</span>`);
     later(dur, petKick);
   }
 
-  const zoneOf = (x) => (x < 64 ? -1 : x > 96 ? 1 : 0);
-  /** Commit to a side (a click or an arrow key). */
-  function choose(z) {
-    if (phase !== 'runup') return;
-    gloves.choice = z;
-    gloves.from = { x: gloves.to.x, y: 44 };
-    gloves.to = { x: 80 + z * 22, y: 44 };
-    gloves.start = performance.now();
-    gloves.dur = 120;
-  }
+  const glovesAt = (x) => Math.max(GOAL.left + 8, Math.min(GOAL.right - 8, x));
 
+  // The kick: the ball flies at the goal, and you can still move while it does.
   function petKick() {
     if (phase !== 'runup') return;
-    phase = 'flight';
-    setHint('');
+    phase = 'save';
     const zone = shooter.zone;
     const wide = Math.random() < 0.1;
-    const choice = gloves.choice == null ? zoneOf(gloves.to.x) : gloves.choice;
-    const saved = !wide && choice === zone;
-    let tx = zoneX(zone) + rand(-9, 9);
+    // Side shots lean towards the corner.
+    let tx = zoneX(zone) + (zone ? zone * rand(-6, 13) : rand(-9, 9));
     if (wide) tx = zone <= 0 ? rand(14, 24) : rand(136, 146);
     const ty = rand(34, 62);
     const now = performance.now();
+    const fly = Math.max(470, 620 - m.pet.length * 25); // a little quicker each round
     shooter.kicked = true;
-    const start = { x: SPOT.x, y: SPOT.y, r: 4 };
-    const segs = [];
+    ball = { segs: [{ from: { x: SPOT.x, y: SPOT.y, r: 4 }, to: { x: tx, y: ty, r: 2.6 }, dur: fly, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] }], start: now };
+    gloves.shot = { ty, start: now, dur: fly };
+    later(fly, () => land(wide, zone, tx, ty));
+  }
+
+  // The ball gets there: did your gloves reach it?
+  function land(wide, zone, tx, ty) {
+    if (phase !== 'save') return;
+    phase = 'flight';
+    setHint('');
+    const gx = gloves.to.x;
+    const saved = !wide && Math.abs(gx - tx) <= REACH;
     if (saved) {
-      segs.push({ from: start, to: { x: tx, y: ty, r: 2.6 }, dur: 470, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] });
-      const away = zone === 0 ? (Math.random() < 0.5 ? -1 : 1) : zone;
-      segs.push({ from: { x: tx, y: ty, r: 2.6 }, to: { x: tx + away * 28, y: GOAL.line + 10, r: 3.2 }, dur: 520, arc: 12, ground: [GOAL.line + 1, GOAL.line + 13] });
+      const away = Math.abs(gx - tx) > 2 ? Math.sign(tx - gx) : zone === 0 ? (Math.random() < 0.5 ? -1 : 1) : zone;
+      ball.segs.push({ from: { x: tx, y: ty, r: 2.6 }, to: { x: tx + away * 28, y: GOAL.line + 10, r: 3.2 }, dur: 520, arc: 12, ground: [GOAL.line + 1, GOAL.line + 13] });
+      gloves.from = { x: gx, y: gloves.to.y };
+      gloves.to = { x: tx, y: ty - 3 };
     } else {
-      segs.push({ from: start, to: { x: tx, y: ty, r: 2.5 }, dur: 470, arc: 6, ground: [SPOT.y + 4, GOAL.line + 1] });
-      if (!wide) segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      if (!wide) ball.segs.push({ from: { x: tx, y: ty, r: 2.5 }, to: { x: tx, y: GOAL.line - 3, r: 2.5 }, dur: 260, linear: true, ground: [GOAL.line - 1, GOAL.line - 1] });
+      // A dive that just misses.
+      gloves.from = { x: gx, y: gloves.to.y };
+      gloves.to = { x: glovesAt(gx + Math.sign(tx - gx || 1) * 8), y: gloves.to.y + 4 };
     }
-    ball = { segs, start: now };
-    gloves.from = { x: gloves.to.x, y: 44 };
-    gloves.to = { x: zoneX(choice), y: ty - 3 };
-    gloves.start = now + 60;
-    gloves.dur = 320;
-    later(560, () => {
+    // Keep the ball moving from where it is now.
+    ball.start = performance.now() - ball.segs[0].dur;
+    gloves.start = performance.now();
+    gloves.dur = 160;
+    later(90, () => {
       if (wide) {
         m.pet.push('miss');
         shooter.mouth = 'o';
@@ -425,7 +434,7 @@
       <p>You and ${name} take ${ROUNDS} kicks each.</p>
       <ul>
         <li><b>Your kick:</b> aim with your mouse, click to shoot. Corners are hard to save, but don't miss!</li>
-        <li><b>${name}'s kick:</b> move your mouse to slide your gloves. Watch ${name}'s eyes...</li>
+        <li><b>${name}'s kick:</b> slide your gloves to catch the ball, even after the kick. Watch ${name}'s eyes...</li>
       </ul>
       <div class="row"><button class="btn primary" data-act="start">Kick off!</button></div>
     </div>`;
@@ -491,11 +500,11 @@
   canvas.addEventListener('pointermove', (e) => {
     const x = pitchX(e);
     if (phase === 'aim') aimGoal = Math.max(-0.2, Math.min(1.2, (x - GOAL.left) / (GOAL.right - GOAL.left)));
-    else if (phase === 'runup' && gloves) gloves.aim = Math.max(GOAL.left + 8, Math.min(GOAL.right - 8, x));
+    else if ((phase === 'runup' || phase === 'save') && gloves) gloves.aim = glovesAt(x);
   });
   canvas.addEventListener('click', (e) => {
     if (phase === 'aim') shoot();
-    else if (phase === 'runup' && gloves && gloves.choice == null) choose(zoneOf(gloves.aim != null ? gloves.aim : pitchX(e)));
+    else if ((phase === 'runup' || phase === 'save') && gloves) gloves.aim = glovesAt(pitchX(e));
   });
   document.addEventListener('keydown', (e) => {
     const onButton = e.target.closest && e.target.closest('button');
@@ -507,7 +516,7 @@
     }
     const dir = { ArrowLeft: -1, a: -1, ArrowDown: 0, s: 0, ArrowUp: 0, w: 0, ArrowRight: 1, d: 1 }[e.key];
     if (dir === undefined) return;
-    if (phase === 'runup') { e.preventDefault(); choose(dir); }
+    if ((phase === 'runup' || phase === 'save') && gloves) { e.preventDefault(); gloves.aim = zoneX(dir); }
     else if (phase === 'aim' && dir) { e.preventDefault(); aimGoal = Math.max(-0.2, Math.min(1.2, aimGoal + dir * 0.08)); }
   });
 
