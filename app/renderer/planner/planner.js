@@ -15,7 +15,7 @@
   const TABS = [
     ['home', 'Pet Yard', 'home'],
     ['today', "Today's Plan", 'clock'],
-    ['week', 'Week Ahead', 'calendar'],
+    ['week', 'Plan Ahead', 'calendar'],
     ['deadlines', 'Deadline Dash', 'flag'],
     ['focus', 'Focus Nook', 'timer'],
     ['habits', 'Habit Garden', 'sprout'],
@@ -183,10 +183,11 @@
     focus: pageFocus, achievements: pageAchievements, settings: pageSettings, games: pageGames,
   };
   function goTab(tab, anchor) {
-    // "recap" isn't a page: it's the weekly recap, opened over Week Ahead.
+    // "recap" isn't a page: it's the weekly recap, opened over Plan Ahead.
     if (tab === 'recap') { goTab('week'); openRecap(); return; }
     const was = view.tab;
     view.tab = Object.prototype.hasOwnProperty.call(PAGES, tab) ? tab : 'home';
+    if (view.tab === 'today' && was !== 'today') view.schedScroll = null; // opening Today shows the time right now
     if (location.hash.slice(1) !== view.tab) history.replaceState(null, '', location.href.split('#')[0] + '#' + view.tab);
     if (view.tab === 'welcome' && was !== 'welcome') view.wStep = 1;
     if (view.tab === 'settings' && anchor === 'calendars') view.setTab = 'calendars';
@@ -257,6 +258,15 @@
     });
   }
 
+  /** Scroll the schedule box ourselves (not you scrolling, so it keeps following the time). */
+  function schedTo(box, top, smooth) {
+    const max = Math.max(0, box.scrollHeight - box.clientHeight);
+    const y = Math.max(0, Math.min(max, Math.round(top)));
+    view.schedAuto = performance.now() + (smooth ? 1000 : 300);
+    if (smooth) box.scrollTo({ top: y, behavior: 'smooth' }); else box.scrollTop = y;
+    view.schedScroll = { day: box.dataset.sched, top: y };
+  }
+
   function render() {
     UI.applyTheme(state);
     document.querySelector('.app').classList.toggle('collapsed', collapsed());
@@ -265,13 +275,15 @@
       main.innerHTML = PAGES[view.tab]();
       foldButtons(main);
     });
-    // The schedule box keeps its place when the page redraws; a new day opens near now or its first thing.
+    // Today's schedule shows the time right now, and follows it through the day, until you scroll
+    // to look around (then it stays put; Now brings it back). Other days open at their first thing.
     const sched = main.querySelector('.sched-scroll');
     if (sched) {
       const tl = sched.querySelector('.timeline');
+      const nowAt = tl.dataset.now ? Number(tl.dataset.now) : null;
       const kept = view.schedScroll && view.schedScroll.day === sched.dataset.sched;
-      sched.scrollTop = kept ? view.schedScroll.top : Number(tl.dataset.opens) || 0;
-      view.schedScroll = { day: sched.dataset.sched, top: sched.scrollTop };
+      if (!kept) view.schedFollow = nowAt != null;
+      schedTo(sched, view.schedFollow && nowAt != null ? nowAt - sched.clientHeight * 0.35 : kept ? view.schedScroll.top : Number(tl.dataset.opens) || 0);
     }
     // A day picked in the month view: bring it into sight in its week, with a little flash.
     if (view.flashDay) {
@@ -430,7 +442,8 @@
     const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
     const start = dayKey === today() ? nowMin - 60 : (items.length ? items[0].s : 8 * 60) - 30;
     const opensAt = (Math.max(0, start) / 60) * HOUR_PX;
-    return `<div class="timeline" data-day="${dayKey}" data-from="${from}" data-to="${to}" data-opens="${Math.round(opensAt)}" style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
+    const nowAt = dayKey === today() ? ` data-now="${Math.round((nowMin / 60) * HOUR_PX)}"` : '';
+    return `<div class="timeline" data-day="${dayKey}" data-from="${from}" data-to="${to}" data-opens="${Math.round(opensAt)}"${nowAt} style="height:${(to - from) * HOUR_PX}px">${hours.join('')}${blocks}${now}</div>`;
   }
 
   function pageToday() {
@@ -461,7 +474,7 @@
       </div>
       <div class="grid-2">
         <section class="card pad">
-          <h2>${icon('clock')} Schedule</h2>
+          <h2>${icon('clock')} Schedule${d === t ? ` <button class="btn ghost small" data-a="sched-now" title="Show the time right now">${icon('clock')} Now</button>` : ''}</h2>
           <div class="allday" data-drop-due="${d}">${dueToday.map((x) => `<button data-a="edit-dl" data-id="${x.id}" draggable="true" data-drag="dl:${x.id}" title="Drag onto the schedule to set a time" style="--c:var(--danger)">Due: ${esc(x.title)}</button>`).join('')}${allDay.map((e) => `<button data-a="edit-event" data-id="${e.id}" data-date="${d}" ${colorStyle(UI.tagColor(state, e.tagId))}>${esc(e.title)}</button>`).join('')}</div>
           ${planned ? '' : `<p class="empty">Nothing planned yet. Click an hour to add an event${state.feeds.length ? '' : ', or <button class="link" data-go="settings" data-anchor="calendars">connect your calendar</button>'}.</p>`}
           <div class="sched-scroll" data-sched="${d}" tabindex="-1">${timeline(d)}</div>
@@ -493,7 +506,7 @@
   }
 
   // ---------- Week ----------
-  // Week Ahead shows a week or a whole month; the choice is remembered on this computer.
+  // Plan Ahead shows a week (Week Ahead) or a whole month (Month Ahead); the choice is remembered on this computer.
   const WEEK_VIEW_KEY = 'shelldule-week-view';
   try { view.weekMode = localStorage.getItem(WEEK_VIEW_KEY) === 'month' ? 'month' : 'week'; } catch (e) { view.weekMode = 'week'; }
   function setWeekMode(m) {
@@ -589,7 +602,7 @@
       </button>`;
     };
     return `<div class="page-head">
-        <div><h1>Week Ahead</h1><div class="sub">${esc(name)} · click a day to open it in its week</div></div>
+        <div><h1>Month Ahead</h1><div class="sub">${esc(name)} · click a day to open it in its week</div></div>
         <div class="grow"></div>
         ${weekSwitch()}
         ${thisMonth ? '' : '<button class="btn" data-a="day-today">This month</button>'}
@@ -1747,7 +1760,7 @@
         <div class="tiles recap-tiles">${tile(r.todos, 'To-dos done')}${tile(r.deadlines, 'Deadlines done')}${tile(mins(r.focus), 'Focus time')}${tile(r.habits, 'Habit ticks')}</div>
         ${r.best ? `<p class="recap-line">${icon('star')} Your busiest day was ${esc(day(r.best.date))}, with ${r.best.todos} to-do${r.best.todos === 1 ? '' : 's'} done.</p>` : ''}
         <div class="recap-part"><b>How you felt</b>
-          ${r.moods.length ? `<div class="recap-moods">${r.moods.map(([m, n]) => `<span class="recap-mood"><img src="${UI.iconURL('mood', m, 3)}" alt="">${esc(G.MOODS[m])}${n > 1 ? `<i>×${n}</i>` : ''}</span>`).join('')}</div>` : '<span class="sub">No moods noted. Tap “Mood” on a day in Week Ahead.</span>'}
+          ${r.moods.length ? `<div class="recap-moods">${r.moods.map(([m, n]) => `<span class="recap-mood"><img src="${UI.iconURL('mood', m, 3)}" alt="">${esc(G.MOODS[m])}${n > 1 ? `<i>×${n}</i>` : ''}</span>`).join('')}</div>` : '<span class="sub">No moods noted. Tap “Mood” on a day in Plan Ahead.</span>'}
         </div>
         ${r.notes.length ? `<div class="recap-part"><b>Notes from your week</b>${r.notes.map((n) => `<div class="recap-note"><span>${esc(day(n.date).slice(0, 3))}</span><p>${esc(n.text)}</p></div>`).join('')}</div>` : ''}
         <div class="modal-btns"><button type="button" class="btn primary" data-a="m-cancel">Thanks, ${esc(petName())}!</button></div>
@@ -2041,6 +2054,12 @@
     switch (el.dataset.a) {
       case 'quick': openQuick(); break;
       case 'day-prev': view.day = P.addDays(view.day, -1); render(); break;
+      case 'sched-now': {
+        const box = main.querySelector('.sched-scroll');
+        const tl = box && box.querySelector('.timeline[data-now]');
+        if (tl) { view.schedFollow = true; schedTo(box, Number(tl.dataset.now) - box.clientHeight * 0.35, true); }
+        break;
+      }
       case 'day-next': view.day = P.addDays(view.day, 1); render(); break;
       case 'day-today': view.day = today(); render(); break;
       case 'week-prev': view.day = P.addDays(view.day, -7); render(); break;
@@ -2586,7 +2605,9 @@
   // Remember where the schedule box is scrolled to, so a redraw doesn't jump it.
   document.addEventListener('scroll', (e) => {
     const box = e.target;
-    if (box && box.classList && box.classList.contains('sched-scroll')) view.schedScroll = { day: box.dataset.sched, top: box.scrollTop };
+    if (!box || !box.classList || !box.classList.contains('sched-scroll')) return;
+    if (performance.now() > (view.schedAuto || 0)) view.schedFollow = false; // you scrolled: stop following the time
+    view.schedScroll = { day: box.dataset.sched, top: box.scrollTop };
   }, true);
   let lastNarrow = narrow();
   window.addEventListener('resize', () => { if (narrow() !== lastNarrow) { lastNarrow = narrow(); render(); } });
