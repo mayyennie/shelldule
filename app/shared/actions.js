@@ -43,8 +43,8 @@
   const mlText = (n) => `${Math.round(Number(n) || 0).toLocaleString('en-US')} ml`;
   const STUDY_PROPS = ['laptop', 'book'];
   // The study call's sounds: which ones play, and how loud (0-100). They start quiet.
-  const CALL_SOUNDS = { on: true, volume: 30, pencil: true, keys: true, pages: true };
-  const CALL_SOUND_KINDS = ['pencil', 'keys', 'pages'];
+  const CALL_SOUNDS = { on: true, volume: 30, music: true, pages: true };
+  const CALL_SOUND_KINDS = ['music', 'pages']; // the lofi music, and pages turning
   const CALL_SCENES = ['bedroom', 'cafe', 'library', 'plain']; // where you are in the study call
   // Wall colours for your plain wall or bedroom in the study call ('' is your companion's own colour).
   const CALL_WALLS = ['#bde8c6', '#bcd5f7', '#ffc2d8', '#ffe09a', '#ffc9a8', '#d8c6f2', '#bfe7e4', '#e8dccb'];
@@ -1613,7 +1613,7 @@
     return { head: fit.head || null, face: fit.face || null, neck: fit.neck || null };
   }
 
-  /** The study call's sound mixer: on/off for each sound, and a volume from 0 to 100. */
+  /** The study call's sound mixer: on/off for the music and each sound, and a volume from 0 to 100. */
   function cleanCallSounds(v) {
     const c = isObj(v) ? v : {};
     const out = { on: 'on' in c ? !!c.on : true, volume: int(c.volume, 0, 100, CALL_SOUNDS.volume) };

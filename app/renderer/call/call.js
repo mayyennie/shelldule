@@ -1,6 +1,6 @@
 // The study call: you and your companions, studying together like a video call.
 // Each companion has a tile of its own and studies in its own way (typing, reading,
-// writing notes), with soft study sounds to match. On breaks it's cocoa and stretches.
+// writing notes), with the soft sound of pages turning and calm lofi music if you like. On breaks it's cocoa and stretches.
 // The tiles come from a list of people, so friends could join one day; for now it's
 // you and your companions, all on this computer.
 (async function () {
@@ -8,6 +8,7 @@
   const G = window.LCGame;
   const A = window.LCActions;
   const Snd = window.LCStudySounds;
+  const Lofi = window.LCLofi;
   const Scenes = window.LCCallScenes;
   const { esc, icon } = window.UI;
 
@@ -22,9 +23,9 @@
   const anim = new Map(); // what each companion is doing this moment
 
   const ACTS = {
-    typing: { prop: 'typing', doing: 'is typing', sound: 'keys' },
+    typing: { prop: 'typing', doing: 'is typing', sound: '' }, // typing is quiet
     reading: { prop: 'reading', doing: 'is reading', sound: 'pages' },
-    writing: { prop: 'notes', doing: 'is writing notes', sound: 'pencil' },
+    writing: { prop: 'notes', doing: 'is writing notes', sound: '' }, // writing is quiet
   };
   // What they chat about in the call: what they're doing, a cheer for you, or a word to a friend.
   // {name} is you, {friend} another companion in the call.
@@ -44,7 +45,7 @@
   const PLACES = ['cafe', 'library', 'bedroom', 'plain'];
   const PET_PLACE = { cat: 'cafe', dog: 'library', rabbit: 'bedroom', turtle: 'bedroom', penguin: 'plain' }; // where each likes to study
   const SWITCH_MS = 7 * 60000; // the others swap what they're studying every few minutes
-  const SOUNDS = [['pencil', 'Pencil', 'edit'], ['keys', 'Keyboard', 'monitor'], ['pages', 'Pages', 'book']];
+  const SOUNDS = [['music', 'Lofi music', 'music'], ['pages', 'Pages', 'book']];
 
   const st = () => state.settings;
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -140,7 +141,7 @@
     const idle = f.phase === 'idle';
     const work = f.phase === 'work';
     const pets = crew.length - 1;
-    const blocked = snd.on && working() && Snd.blocked();
+    const blocked = snd.on && (working() || (resting() && snd.music)) && Snd.blocked();
     const ctrls = idle
       ? `<button class="cbtn go" data-act="start">${icon('play')}<span>Start ${s.focus.work} min</span></button>`
       : `${f.paused ? `<button class="cbtn" data-act="resume" aria-label="Resume">${icon('play')}<span>Resume</span></button>` : `<button class="cbtn" data-act="pause" aria-label="Pause">${icon('pause')}<span>Pause</span></button>`}
@@ -152,7 +153,7 @@
       </header>
       <div class="progress" aria-hidden="true"><span data-bar style="width:${pct()}%"></span></div>
       <main class="grid" data-grid style="--n:${crew.length}">${crew.map(tileHTML).join('')}</main>
-      ${blocked ? `<button class="wake" data-act="wake">${icon('sound')} Tap to hear the study sounds</button>` : ''}
+      ${blocked ? `<button class="wake" data-act="wake">${icon('sound')} Tap to hear the ${snd.music ? 'music' : 'study sounds'}</button>` : ''}
       <footer class="bar">
         <div class="ctrls">
           <button class="cbtn ${snd.on ? '' : 'off'}" data-act="sound" aria-pressed="${snd.on}" aria-label="Study sounds ${snd.on ? 'on' : 'off'}" title="Study sounds (M)">${icon(snd.on ? 'sound' : 'mute')}<span>${snd.on ? 'Sound' : 'Muted'}</span></button>
@@ -168,8 +169,8 @@
 
   function mixerHTML() {
     const snd = st().callSounds;
-    return `<div class="mixer" id="mixer" role="group" aria-label="Study sounds">
-      <div class="mix-head"><b>Study sounds</b><span>While you focus</span></div>
+    return `<div class="mixer" id="mixer" role="group" aria-label="Music and study sounds">
+      <div class="mix-head"><b>Music and sounds</b><span>While you focus</span></div>
       ${SOUNDS.map(([k, l, ic]) => `<label class="mix-row ${snd[k] ? 'on' : ''}">${icon(ic)}<span>${l}</span>
         <input type="checkbox" class="toggle" data-snd="${k}" ${snd[k] ? 'checked' : ''}><i aria-hidden="true"></i></label>`).join('')}
       <label class="mix-vol">${icon('sound')}<span class="sr">Volume</span>
@@ -202,6 +203,13 @@
     UI.keepInputs(root, () => { root.innerHTML = html(); });
     layout();
     document.title = state.focus.phase === 'idle' ? 'Shelldule: study call' : `${UI.mmss(left())} · Study call`;
+    music();
+  }
+
+  /** The lofi music plays while you focus and on breaks (it fades in and out), if it's on. */
+  function music() {
+    const snd = st().callSounds;
+    Lofi.set(snd.on && snd.music && (working() || resting()));
   }
 
   /** Size the tiles so they all fit, as big as they can be: 4:3 like a video call, or square on a tall phone screen. */
@@ -228,7 +236,7 @@
 
   // ---------- the companions, moving (and making their little sounds) ----------
   function fresh(now) {
-    return { act: '', frame: 0, next: now + rand(300, 1500), run: 0, thinking: false, blinkAt: now + rand(1000, 5000), blinkTill: 0, rest: '', restUntil: 0, seed: rand(0, 4000), src: '' };
+    return { act: '', frame: 0, next: now + rand(300, 1500), run: 0, thinking: false, word: 0, blinkAt: now + rand(1000, 5000), blinkTill: 0, rest: '', restUntil: 0, seed: rand(0, 4000), src: '' };
   }
 
   /** Where a tile sits, from -1 (left) to 1 (right), so its sounds come from there. */
@@ -239,33 +247,42 @@
     return ((r.left + r.width / 2) / window.innerWidth * 2 - 1) * 0.7;
   }
 
-  /** The next little move: a key, a pencil stroke, a page. Plays its sound if that one is on. */
+  /** The next little move: a key, a pen stroke, a page. Plays its sound if it has one (only pages do) and it's on. */
   function advance(a, p, now) {
     const snd = st().callSounds;
     const kind = ACTS[p.act].sound;
-    const loud = snd.on && snd[kind];
+    const loud = !!kind && snd.on && snd[kind];
+    // The tiles only move every 50 ms, so each sound is timed to when its move was due: the rhythm stays smooth.
+    const due = now - a.next > 250 ? now : a.next;
+    const at = Math.max(0, (due - now) / 1000 + 0.05);
     if (p.act === 'reading') {
-      if (a.frame === 1) { a.frame = 0; a.next = now + rand(8000, 20000); return; }
+      if (a.frame === 1) { a.frame = 0; a.next = due + rand(8000, 20000); return; }
       a.frame = 1;
-      a.next = now + 700;
-      if (loud) Snd.play('pages', panOf(p.id));
+      a.next = due + 700;
+      if (loud) Snd.play('pages', panOf(p.id), false, at);
       return;
     }
-    // Typing and writing come in bursts, with a little pause to think in between.
+    // Typing flows on in long runs with short pauses (and a longer think now and then); writing comes in little bursts.
     if (a.run <= 0) {
-      if (!a.thinking) { a.thinking = true; a.next = now + (p.act === 'typing' ? rand(700, 2600) : rand(900, 3200)); return; }
+      if (!a.thinking) {
+        a.thinking = true;
+        a.next = due + (p.act === 'typing' ? (Math.random() < 0.15 ? rand(1600, 3200) : rand(500, 1100)) : rand(900, 3200));
+        return;
+      }
       a.thinking = false;
-      a.run = p.act === 'typing' ? 6 + Math.floor(rand(0, 20)) : 3 + Math.floor(rand(0, 8));
+      a.run = p.act === 'typing' ? 16 + Math.floor(rand(0, 30)) : 4 + Math.floor(rand(0, 9));
     }
     a.run--;
     if (p.act === 'typing') {
       a.frame = a.frame ? 0 : 1;
-      a.next = now + rand(90, 170);
-      if (loud) Snd.play('keys', panOf(p.id), a.run === 0 && Math.random() < 0.6);
+      // a word, then the space bar
+      a.word = (a.word || 0) - 1;
+      const space = a.word < 0;
+      if (space) a.word = 2 + Math.floor(rand(0, 6));
+      a.next = due + (space ? rand(300, 420) : Math.random() < 0.15 ? rand(150, 200) : rand(230, 350)); // steady and unhurried
     } else {
       a.frame = (a.frame + 1) % 3;
-      a.next = now + rand(230, 420);
-      if (loud) Snd.play('pencil', panOf(p.id));
+      a.next = due + rand(160, 340);
     }
   }
 
@@ -415,10 +432,10 @@
     const t = e.target;
     if (t.dataset.snd) {
       sounds({ [t.dataset.snd]: t.checked });
-      if (t.checked) Snd.wake().then(() => Snd.play(t.dataset.snd, 0)); // a little sample of it
+      if (t.checked && t.dataset.snd !== 'music') Snd.wake().then(() => Snd.play(t.dataset.snd, 0)); // a little sample of it
     } else if ('vol' in t.dataset) {
       sounds({ volume: Number(t.value) });
-      Snd.wake().then(() => Snd.play('keys', 0));
+      if (!Lofi.playing()) Snd.wake().then(() => Snd.play('pages', 0)); // with the music on, you can already hear it
     }
   });
   // The volume follows the slider while you drag it (it's saved when you let go).

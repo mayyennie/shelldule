@@ -929,7 +929,7 @@
     return `<section class="card pad call-card">
         <h2>${icon('video')} Study call</h2>
         <div class="call-faces" aria-hidden="true">${pets.map((p) => `<img src="${UI.petURL(state, 2, { pet: p })}" alt="">`).join('')}</div>
-        <p class="sub">${who}, like a video call${others.length ? `, and you join as ${esc(petName())}` : ''}. Quiet pencil, keyboard and page sounds help you settle in.</p>
+        <p class="sub">${who}, like a video call${others.length ? `, and you join as ${esc(petName())}` : ''}. Calm lofi music and the soft sound of pages turning help you settle in.</p>
         <div class="call-row">
           <button class="btn ${running ? 'primary' : ''}" data-a="open-call">${icon('video')} ${running ? 'Join the call' : 'Open the call'}</button>
           <label class="mini"><input type="checkbox" class="check" data-set="studyCall" ${s.studyCall ? 'checked' : ''}> Open it when I press Start</label>

@@ -1,9 +1,12 @@
 // Study sounds for the study call, made on the spot with Web Audio (no sound files):
-// a pencil scratching, keys tapping, and pages turning. Each sound comes from where
-// that companion sits in the call, a little to the left or right.
+// pages turning. They're gentle and close up, like ASMR:
+// rounded off at the top so nothing is sharp, with a touch of room around them.
+// Each sound comes from where that companion sits in the call, a little to the left or right.
+// The lofi music (lofi.js) plays through the same volume.
 (function () {
   let ctx = null;
   let master = null;
+  let fx = null; // where the study sounds go: softened, with a little room
   let noise = null;
   let volume = 0.3;
   const watchers = [];
@@ -15,14 +18,49 @@
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = level(volume);
-    master.connect(ctx.destination);
+    // a gentle limiter at the very end, so nothing ever crackles, even with the volume right up
+    const safe = ctx.createDynamicsCompressor();
+    safe.threshold.value = -6;
+    safe.knee.value = 4;
+    safe.ratio.value = 20;
+    safe.attack.value = 0.003;
+    safe.release.value = 0.25;
+    master.connect(safe).connect(ctx.destination);
     ctx.onstatechange = () => watchers.forEach((fn) => fn(ctx.state));
     ctx.resume().catch(() => { /* waits for a click in a browser tab */ });
     // Two seconds of soft noise to shape into every sound.
     noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // The study sounds: nothing sharp (a gentle roll-off up top), and a small, soft room.
+    fx = ctx.createGain();
+    fx.gain.value = 1.8;
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 4200;
+    soft.Q.value = 0.5;
+    const warm = ctx.createBiquadFilter();
+    warm.type = 'lowshelf';
+    warm.frequency.value = 300;
+    warm.gain.value = 3;
+    fx.connect(soft).connect(warm).connect(master);
+    const room = ctx.createConvolver();
+    room.buffer = roomSound(0.9);
+    const wet = ctx.createGain();
+    wet.gain.value = 0.22;
+    fx.connect(room).connect(wet).connect(master);
     return ctx;
+  }
+
+  /** A small, soft room: a short tail of quiet noise that fades away. */
+  function roomSound(secs) {
+    const n = Math.floor(ctx.sampleRate * secs);
+    const b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = b.getChannelData(ch);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * 0.5;
+    }
+    return b;
   }
 
   // Quiet at the low end of the slider, so small steps still matter.
@@ -31,14 +69,14 @@
 
   /** Where a sound sits, from -1 (left) to 1 (right). */
   function out(pan) {
-    if (!ctx.createStereoPanner) return master;
+    if (!ctx.createStereoPanner) return fx;
     const p = ctx.createStereoPanner();
     p.pan.value = Math.max(-1, Math.min(1, pan || 0));
-    p.connect(master);
+    p.connect(fx);
     return p;
   }
 
-  /** A short burst of filtered noise with a quick rise and a fall. */
+  /** A short breath of filtered noise with a rise and a fall. */
   function hiss(t, o) {
     const src = ctx.createBufferSource();
     src.buffer = noise;
@@ -46,7 +84,7 @@
     f.type = o.type || 'bandpass';
     f.frequency.setValueAtTime(o.freq, t);
     if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + o.dur);
-    f.Q.value = o.q || 1;
+    f.Q.value = o.q || 0.8;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(o.gain, t + (o.attack || 0.004));
@@ -56,50 +94,12 @@
     src.start(t, Math.random() * 1.5, o.dur + 0.05);
   }
 
-  /** A soft knock, for the bottom of a key press. */
-  function knock(t, freq, gain, dur, dest) {
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.6, t + dur);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(gain, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(dest);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
   const SOUNDS = {
-    /** One key: a click, and a little thock under it. big = the space bar or Enter. */
-    keys(t, dest, big) {
-      hiss(t, { type: 'highpass', freq: rand(2600, 4200), q: 0.7, gain: big ? 0.22 : rand(0.12, 0.2), dur: rand(0.025, 0.045), dest });
-      knock(t + 0.004, big ? rand(110, 130) : rand(150, 210), big ? 0.22 : 0.12, big ? 0.07 : 0.045, dest);
-    },
-    /** One pencil stroke: a dry scratch that wobbles as the lead moves. */
-    pencil(t, dest) {
-      const dur = rand(0.12, 0.28);
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      const f = ctx.createBiquadFilter();
-      f.type = 'bandpass';
-      f.frequency.setValueAtTime(rand(3200, 4800), t);
-      f.frequency.linearRampToValueAtTime(rand(2600, 5200), t + dur);
-      f.Q.value = 1.4;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      // grainy: the pressure goes up and down a few times through the stroke
-      const steps = 5 + Math.floor(Math.random() * 4);
-      for (let i = 1; i <= steps; i++) g.gain.linearRampToValueAtTime(rand(0.05, 0.16), t + (dur * i) / (steps + 1));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
-      src.connect(f).connect(g).connect(dest);
-      src.start(t, Math.random() * 1.5, dur + 0.08);
-    },
-    /** A page turning: a swish that rises, then the page settles with a soft flap. */
+    /** A page turning: a slow, papery swish with a few tiny crinkles, then it settles with a soft flap. */
     pages(t, dest) {
-      hiss(t, { freq: 700, to: rand(2600, 3400), q: 0.6, gain: 0.3, attack: 0.09, hold: 0.16, dur: 0.38, dest });
-      hiss(t + 0.3, { type: 'lowpass', freq: 520, q: 0.5, gain: 0.36, attack: 0.01, dur: 0.12, dest });
+      hiss(t, { freq: 600, to: rand(1600, 2100), q: 0.5, gain: 0.09, attack: 0.14, hold: 0.22, dur: 0.5, dest });
+      for (let i = 0; i < 3; i++) hiss(t + rand(0.08, 0.36), { type: 'highpass', freq: 2400, q: 0.7, gain: rand(0.012, 0.024), attack: 0.002, dur: 0.012, dest });
+      hiss(t + 0.42, { type: 'lowpass', freq: 380, q: 0.5, gain: 0.12, attack: 0.012, dur: 0.16, dest });
     },
   };
 
@@ -120,10 +120,14 @@
       volume = v;
       if (master) master.gain.setTargetAtTime(level(v), ctx.currentTime, 0.05);
     },
-    /** Play one sound: 'keys', 'pencil' or 'pages', from pan -1 (left) to 1 (right). */
-    play(kind, pan, big) {
+    /** Play one sound ('pages'), from pan -1 (left) to 1 (right), in a moment (seconds). */
+    play(kind, pan, big, delay) {
       if (!SOUNDS[kind] || !ready() || ctx.state !== 'running' || volume <= 0) return;
-      SOUNDS[kind](ctx.currentTime + 0.01, out(pan), big);
+      SOUNDS[kind](ctx.currentTime + 0.01 + Math.max(0, delay || 0), out(pan), big);
+    },
+    /** The sound system and its volume, for the music to play through. */
+    audio() {
+      return ready() ? { ctx, out: master } : null;
     },
   };
 })();
