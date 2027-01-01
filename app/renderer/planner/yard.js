@@ -1082,7 +1082,7 @@
       if (onToy(p)) { canvas.style.cursor = 'grab'; }
       else if (over) { canvas.style.cursor = 'grab'; }
       else if (onChair(p)) { canvas.style.cursor = 'pointer'; }
-      else if (onBed(p)) { canvas.style.cursor = 'pointer'; const pl = plantAt(p); canvas.title = pl ? `${pl.name}: ${pl.stageName.toLowerCase()}` : 'Subject garden'; }
+      else if (onBed(p)) { canvas.style.cursor = 'pointer'; const pl = plantAt(p); canvas.title = pl ? `${pl.name}: ${pl.stageName.toLowerCase()}` : 'Life garden'; }
       else if (onHouse(p)) { canvas.style.cursor = 'pointer'; }
       else { canvas.style.cursor = ''; }
       if (!onBed(p) && canvas.title) canvas.title = '';
@@ -1281,7 +1281,7 @@
       /** Put the yard into a placeholder on the page and keep it running. */
       mount(slot) {
         if (wrap.parentNode !== slot) slot.appendChild(wrap);
-        canvas.setAttribute('aria-label', `${name()}'s yard. Rub ${name()} to pat, click to boop, click the ${seatWord()} to sit, throw the toy to play fetch, hold a snack out for them, or click the flower bed to see your subject garden.`);
+        canvas.setAttribute('aria-label', `${name()}'s yard. Rub ${name()} to pat, click to boop, click the ${seatWord()} to sit, throw the toy to play fetch, hold a snack out for them, or click the flower bed to see your life garden.`);
         if (!ro) resize();
         if (!running) { running = true; last = 0; requestAnimationFrame(frame); }
       },
@@ -1309,7 +1309,7 @@
       setSpecial(sp) { special = sp || null; },
       /** What's going on in the yard right now (for checking things by hand). */
       peek() { return { mode: pet.mode, x: Math.round(pet.x), lift: Math.round(pet.lift), jumping: pet.jumping, begging: pet.begging, toy: { kind: toy.kind, x: Math.round(toy.x), y: Math.round(toy.y), held: toy.held, carried: toy.carried, moving: toy.moving }, lure: !!lure, food: !!food, W }; },
-      /** A subject's plant grew: a little sparkle over it, and a happy word from your companion. */
+      /** An area's plant grew: a little sparkle over it, and a happy word from your companion. */
       grew(tagId, text) {
         const L = bedSpot();
         const p = L.plants.find((q) => q.tagId === tagId);

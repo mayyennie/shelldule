@@ -1149,4 +1149,6 @@ button.cd { cursor: pointer; }
 button.cd:hover { background: color-mix(in srgb, var(--c) 24%, var(--card)); }
 .cd.now { background: color-mix(in srgb, var(--c) 26%, var(--card)); border-color: var(--c); }
 .exam-form .set-btns { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.exam-papers { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.exam-papers + .sub { margin: 6px 0 0; }
 .exam-err { color: var(--danger); font-weight: 700; }

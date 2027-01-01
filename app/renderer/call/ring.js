@@ -40,7 +40,7 @@
       return `<span class="face ${on ? '' : 'wait'} ${popped && i === joined - 1 ? 'new' : ''}" style="--tint:${WALLS[p.pet] || '#e8dcf5'}" title="${esc(p.name)}">
         <img src="${UI.petURL(state, 2, { pet: p.pet, eyes: on ? 'happy' : 'open' })}" alt=""></span>`;
     }).join('');
-    const title = ring ? 'Study group is calling' : all ? 'Joining the call' : 'Calling study group';
+    const title = ring ? 'Your friends are calling' : all ? 'Joining the call' : 'Calling your friends';
     const sub = ring ? `${info.title ? `<b>${esc(info.title)}</b> · ` : ''}${s.focus.work} min focus`
       : all ? 'Everyone\'s here!'
         : joined ? `<b>${esc(list[joined - 1].name)}</b> picked up · ${joined} of ${list.length}`
@@ -50,7 +50,7 @@
          <button class="pill yes" data-act="answer">${icon('phone')}<span>Answer</span></button>`
       : `<button class="pill no" data-act="hangup">${icon('phone')}<span>Hang up</span></button>`;
     return `<div class="pop ${mode} ${first ? 'enter' : ''}" role="${ring ? 'alertdialog' : 'dialog'}" aria-label="${title}">
-      <p class="kicker">${icon('video')} Study call</p>
+      <p class="kicker">${icon('video')} Focus call</p>
       <div class="faces">${faces}</div>
       <p class="title">${title}<i class="dots" aria-hidden="true"><s></s><s></s><s></s></i></p>
       <p class="sub" aria-live="polite">${sub}</p>
@@ -63,7 +63,7 @@
     root.innerHTML = html();
     popped = false;
     first = false;
-    document.title = mode === 'ring' ? 'Study group is calling' : 'Calling study group';
+    document.title = mode === 'ring' ? 'Your friends are calling' : 'Calling your friends';
     // The window is as tall as the card (the words can take a line more on some computers).
     const card = root.querySelector('.pop');
     if (card && !api.preview) api.command('ringFit', { height: Math.ceil(card.getBoundingClientRect().height) + 24 });

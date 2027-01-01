@@ -84,7 +84,7 @@
     ['sit', 'chair', "Click the SEAT and I'll sit down. You can also drag me onto it! I sit still there, so pats are easy."],
     ['ball', 'ball', "Wanna play? Drag the ball and let go to throw it. I'll bring it back!"],
     ['feed', 'tray', "I'm a little hungry... Drag a snack from your tray and hold it out for me!"],
-    ['garden', 'garden', 'This is our flower bed! Each subject grows a flower when you finish its to-dos. Click it to see them up close.'],
+    ['garden', 'garden', 'This is our flower bed! Each area grows a flower when you finish its to-dos. Click it to see them up close.'],
   ];
   const HELP_UNTIL = 5; // the light bulb stays on the yard until this level
   const HELP = [
@@ -94,7 +94,7 @@
     ['Sit', 'Click the SEAT'],
     ['Fetch', 'Throw the toy. NAME brings it back'],
     ['Snack', 'Hold one out, wave it, or let go to drop it'],
-    ['Garden', 'Click the flower bed to see your subjects grow'],
+    ['Garden', 'Click the flower bed to see your areas grow'],
     ['Games', 'Open Play Corner'],
   ];
   let modal = null; // the open edit form, if any
@@ -117,7 +117,7 @@
   }
 
   function tagOptions(selected) {
-    return `<option value="">No subject</option>${state.tags.map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
+    return `<option value="">No area</option>${state.tags.map((t) => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}`;
   }
   function dayChips(attr, selected) {
     return `<div class="daychips">${dayOrder().map((d) => `<label><input type="checkbox" data-${attr}="${d}" ${selected.includes(d) ? 'checked' : ''}><span>${P.DAY_SHORT[d]}</span></label>`).join('')}</div>`;
@@ -660,7 +660,7 @@
         const grid = cells.map(cell).join('');
         return `<div class="month-bar">
           <label class="month-opt"><span class="switch"><input type="checkbox" data-month-repeats ${view.monthRepeats ? 'checked' : ''}><span></span></span>
-            <span>Show repeating events<span class="long">, like weekly classes</span>${!view.monthRepeats && hidden ? ` <span class="sub">(${hidden} hidden)</span>` : ''}</span></label>
+            <span>Show repeating events<span class="long">, like weekly classes or the gym</span>${!view.monthRepeats && hidden ? ` <span class="sub">(${hidden} hidden)</span>` : ''}</span></label>
         </div>
         <div class="month-head" aria-hidden="true">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<span>${P.DAY_SHORT[(ws + i) % 7]}</span>`).join('')}</div>
         <div class="month">${grid}</div>`;
@@ -710,23 +710,23 @@
     ].filter((g) => g[1].length);
     const done = state.deadlines.filter((d) => d.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 30);
     return `<div class="page-head">
-        <div><h1>Deadline Dash</h1><div class="sub">Assignments, exams, reports: anything with a due date. ${esc(petName())} counts down for you.</div></div>
+        <div><h1>Deadline Dash</h1><div class="sub">Essays, reports, bills: anything with a due date. ${esc(petName())} counts down for you.</div></div>
         <div class="grow"></div>
-        <button class="btn" data-go="settings" data-anchor="exams">${icon('book')} Exam dates</button>
+        <button class="btn" data-go="settings" data-anchor="exams">${icon('calendar')} Countdown</button>
         <button class="btn" data-a="dl-widget">${icon('pin')} ${st().showDeadlineWidget ? 'Hide from desktop' : 'Show on desktop'}</button>
         <button class="btn primary" data-a="new-deadline">${icon('plus')} Add deadline</button>
       </div>
       <section class="card pad">
         <h2>${icon('flag')} Your deadlines</h2>
         <form class="inline-form" data-form="deadline">
-          <input id="dl-title" class="grow" placeholder="What's due? e.g. History essay" autocomplete="off" maxlength="120" aria-label="What's due">
+          <input id="dl-title" class="grow" placeholder="What's due? e.g. History essay or phone bill" autocomplete="off" maxlength="120" aria-label="What's due">
           <input id="dl-date" type="date" value="${P.addDays(t, 7)}" aria-label="Due date">
           <input id="dl-time" type="time" aria-label="Due time (optional)">
-          <select id="dl-tag" aria-label="Subject">${tagOptions('')}</select>
+          <select id="dl-tag" aria-label="Area">${tagOptions('')}</select>
           <button class="btn primary">${icon('plus')} Add</button>
         </form>
         ${groups.map(([title, list]) => `<div class="group-title">${title} <span class="count">${list.length}</span></div><ul class="rows">${list.map(deadlineRow).join('')}</ul>`).join('')
-          || '<p class="empty">No deadlines coming up. Add one above, or type “essay due fri 5pm” in quick add.</p>'}
+          || '<p class="empty">No deadlines coming up. Add one above, or type “phone bill due fri” in quick add.</p>'}
         ${done.length ? `<button class="btn ghost small" data-a="toggle-done-dl" style="margin-top:12px">${view.showDoneDeadlines ? 'Hide' : 'Show'} finished (${done.length})</button>
           ${view.showDoneDeadlines ? `<ul class="rows">${done.map(deadlineRow).join('')}</ul>` : ''}` : ''}
       </section>`;
@@ -913,29 +913,29 @@
     const eyes = focusPet.line || !(idle || state.focus.phase === 'work') ? 'happy' : 'open';
     return UI.petURL(state, 6, { eyes, prop: A.studyingWith(state), propFrame: frame });
   }
-  /** Study mode: its own switch, and laptop or book. Shows by the focus timer and on the desktop. */
+  /** Keep me company (study mode): its own switch, and laptop or book. Shows by the focus timer and on the desktop. */
   function studyCard() {
     const s = st();
     return `<section class="card pad study-card ${s.studyMode ? 'on' : ''}">
-        <div class="study-head"><h2>${icon('book')} Study mode</h2>
-          <label class="switch"><input type="checkbox" data-set="studyMode" ${s.studyMode ? 'checked' : ''} aria-label="Study mode"><span></span></label></div>
-        <p class="sub">${esc(petName())} studies with you here. It doesn't count as focus time.</p>
-        <div class="study-picks" role="radiogroup" aria-label="Study with">
+        <div class="study-head"><h2>${icon('book')} Keep me company</h2>
+          <label class="switch"><input type="checkbox" data-set="studyMode" ${s.studyMode ? 'checked' : ''} aria-label="Keep me company"><span></span></label></div>
+        <p class="sub">${esc(petName())} keeps you company here. It doesn't count as focus time.</p>
+        <div class="study-picks" role="radiogroup" aria-label="Keep you company with">
           ${[['laptop', 'Laptop'], ['book', 'Book']].map(([id, l]) => `<button role="radio" class="study-pick ${s.studyProp === id ? 'on' : ''}" aria-checked="${s.studyProp === id}" data-a="study-prop" data-prop="${id}">
             <img src="${UI.petURL(state, 2, { prop: id })}" alt=""><span>${l}</span></button>`).join('')}
         </div>
       </section>`;
   }
-  /** The study call: everyone studies with you, like a video call, with soft study sounds. */
+  /** The focus call: everyone works with you, like a video call, with soft study sounds. */
   function callCard() {
     const s = st();
     const running = state.focus.phase !== 'idle';
     return `<section class="card pad call-card">
-        <h2>${icon('video')} Study call</h2>
+        <h2>${icon('video')} Focus call</h2>
         <div class="call-row">
           <button class="btn ${running ? 'primary' : ''}" data-a="open-call">${icon('video')} ${running ? 'Join the call' : 'Start a call'}</button>
           <label class="mini"><input type="checkbox" class="check" data-set="studyCall" ${s.studyCall ? 'checked' : ''}> Open it when I press Start</label>
-          ${api.platform === 'web' ? '' : `<label class="mini"><input type="checkbox" class="check" data-set="studyRing" ${s.studyRing ? 'checked' : ''}> Ring me at planned study times</label>`}
+          ${api.platform === 'web' ? '' : `<label class="mini"><input type="checkbox" class="check" data-set="studyRing" ${s.studyRing ? 'checked' : ''}> Ring me at planned focus times</label>`}
         </div>
       </section>`;
   }
@@ -954,10 +954,10 @@
       : `${f.paused ? `<button class="btn primary" data-a="focus-resume">${icon('play')} Resume</button>` : `<button class="btn" data-a="focus-pause">${icon('pause')} Pause</button>`}
          <button class="btn" data-a="focus-skip">${icon('skip')} ${f.phase === 'work' ? 'Skip to break' : 'End break'}</button>
          <button class="btn danger" data-a="focus-stop">${icon('stop')} Stop</button>`;
-    // Pick a subject before you start, and its plant in the subject garden grows from your focus time.
+    // Pick an area before you start, and its plant in the life garden grows from your focus time.
     const subject = !state.tags.length ? ''
-      : idle ? `<label class="focus-subject">Studying:<select id="f-tag">${tagOptions(f.tagId || '')}</select></label>`
-        : f.tagId ? `<div class="focus-subject">Studying: ${UI.tagChip(state, f.tagId)}</div>` : '';
+      : idle ? `<label class="focus-subject">Working on:<select id="f-tag">${tagOptions(f.tagId || '')}</select></label>`
+        : f.tagId ? `<div class="focus-subject">Working on: ${UI.tagChip(state, f.tagId)}</div>` : '';
     return `<div class="page-head">
         <div><h1>Focus Nook</h1><div class="sub">Work in short, focused rounds with breaks in between. ${esc(petName())} keeps you company.</div></div>
       </div>
@@ -1198,7 +1198,7 @@
     }).join('');
     const tags = state.tags.map((t) => `<div class="tag-row">
         <input type="color" value="${t.color}" data-tagcolor="${t.id}" aria-label="Colour for ${esc(t.name)}">
-        <input id="tag-${t.id}" data-tagname="${t.id}" data-reset="1" value="${esc(t.name)}" maxlength="40" class="grow" aria-label="Subject name">
+        <input id="tag-${t.id}" data-tagname="${t.id}" data-reset="1" value="${esc(t.name)}" maxlength="40" class="grow" aria-label="Area name">
         <button class="icon-btn" data-a="del-tag" data-id="${t.id}" title="Delete">${icon('trash')}</button>
       </div>`).join('');
 
@@ -1228,14 +1228,14 @@
           ${row('Week starts on', '', `<select id="set-week" data-set-num="weekStartsOn" data-reset="1"><option value="1" ${s.weekStartsOn === 1 ? 'selected' : ''}>Monday</option><option value="0" ${s.weekStartsOn === 0 ? 'selected' : ''}>Sunday</option></select>`)}
           ${row('Weekend', 'For the weekend countdown. Kedah, Kelantan and Terengganu rest on Friday and Saturday.', `<select id="set-weekend" data-set-str="weekend" data-reset="1" aria-label="Weekend">${[['sat-sun', 'Saturday and Sunday'], ['fri-sat', 'Friday and Saturday']].map(([v, l]) => `<option value="${v}" ${s.weekend === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`)}
           ${row('24-hour clock', '', sw('use24h', '24-hour clock'))}
-          ${row('Quick add shortcut', `Try it from any app: <code>essay due fri 5pm #english</code>`, `<select id="set-hotkey" data-set-str="hotkey" data-reset="1" aria-label="Quick add shortcut, now ${keys}">${A.HOTKEYS.map((k) => `<option value="${k}" ${s.hotkey === k ? 'selected' : ''}>${esc(prettyKey(k))}</option>`).join('')}</select>`)}
+          ${row('Quick add shortcut', `Try it from any app: <code>report due fri 5pm #work</code>`, `<select id="set-hotkey" data-set-str="hotkey" data-reset="1" aria-label="Quick add shortcut, now ${keys}">${A.HOTKEYS.map((k) => `<option value="${k}" ${s.hotkey === k ? 'selected' : ''}>${esc(prettyKey(k))}</option>`).join('')}</select>`)}
         </section>
         ${examCard()}
-        <section class="card pad"><h2>${icon('book')} Subjects and projects</h2>
-          <p class="sub">Colour-code classes or work projects. In quick add, use <code>#name</code>.</p>
+        <section class="card pad"><h2>${icon('book')} Areas</h2>
+          <p class="sub">Colour-code the parts of your life: classes, work, home, hobbies. In quick add, use <code>#name</code>.</p>
           ${tags || ''}
           <form class="inline-form" data-form="tag" style="margin-top:8px">
-            <input id="tag-new" class="grow" placeholder="e.g. Maths, Biology, Client A" maxlength="40" autocomplete="off" aria-label="New subject">
+            <input id="tag-new" class="grow" placeholder="e.g. Maths, Work, Gym" maxlength="40" autocomplete="off" aria-label="New area">
             <button class="btn">${icon('plus')} Add</button>
           </form>
         </section>`,
@@ -1292,20 +1292,22 @@
       ${built ? `<p class="sub">From the official list by ${esc(D.SOURCES[region])}. Dates for some festivals can still change.</p>` : ''}
     </section>`;
   }
-  /** Your exam period, for the countdown on the Pet Yard. */
+  /** Your countdown to a big day (exams, a trip, a launch), shown on the Pet Yard. */
   function examCard() {
     const ex = st().exam;
-    return `<section class="card pad" id="exams"><h2>${icon('book')} Exam season</h2>
-      <p class="sub">${esc(petName())} counts down to your exams. While they're on, you'll see which paper is next: add each paper as a deadline or event with exam, test or paper in its name, like “Chemistry paper 2”.</p>
+    return `<section class="card pad" id="exams"><h2>${icon(ex.papers ? 'book' : 'calendar')} Countdown</h2>
+      <p class="sub">${esc(petName())} counts down to a big day on the Pet Yard: exams, a trip, a launch. Give it a name and its first and last day.</p>
       <form class="exam-form" data-form="exam">
         <div class="field-grid">
-          <label>Name<input id="exam-name" data-reset="1" value="${esc(ex.name)}" maxlength="40" placeholder="Exams" autocomplete="off"></label>
+          <label>Name<input id="exam-name" data-reset="1" value="${esc(ex.name)}" maxlength="40" placeholder="${ex.papers ? 'Exams' : 'Big day'}" autocomplete="off"></label>
           <label>First day<input type="date" id="exam-start" data-reset="1" value="${ex.start}"></label>
           <label>Last day<input type="date" id="exam-end" data-reset="1" value="${ex.end}"></label>
         </div>
+        <label class="exam-papers"><input type="checkbox" class="check" id="exam-papers" ${ex.papers ? 'checked' : ''}> It's exams: show which paper is next while they're on</label>
+        ${ex.papers ? '<p class="sub">Add each paper as a deadline or event with exam, test or paper in its name, like “Chemistry paper 2”.</p>' : ''}
         <div class="set-btns"><button class="btn small primary">Save</button>${ex.start ? '<button type="button" class="btn small ghost" data-a="exam-clear">Clear</button>' : ''}<span class="sub exam-err" id="exam-err" role="alert"></span></div>
       </form>
-      ${api.platform === 'web' ? '' : `<p class="sub">On the day: if your exam uses Safe Exam Browser, Shelldule hides by itself while it's open, and comes back after.</p>`}
+      ${api.platform === 'web' || !ex.papers ? '' : `<p class="sub">On the day: if your exam uses Safe Exam Browser, Shelldule hides by itself while it's open, and comes back after.</p>`}
     </section>`;
   }
 
@@ -1325,7 +1327,7 @@
         <div class="feeds"><div class="feed">
           <span class="dot" style="background:${UI.tagColor(state, g.tagId) || 'var(--accent)'}"></span>
           <div class="main"><b>${esc(g.calendar || 'Main calendar')}</b><span class="sub">${status}</span></div>
-          <select data-gtag="1" aria-label="Subject for Google events">${tagOptions(g.tagId)}</select>
+          <select data-gtag="1" aria-label="Area for Google events">${tagOptions(g.tagId)}</select>
           <button class="icon-btn" data-a="g-sync" title="Sync now" aria-label="Sync Google Calendar now" ${busy ? 'disabled' : ''}>${icon('refresh')}</button>
         </div></div>
         ${twice ? '<p class="sub g-note">You also have a Google calendar link below. Remove it if you see events twice.</p>' : ''}
@@ -1344,7 +1346,7 @@
         <span class="dot" style="background:${UI.tagColor(state, f.tagId) || 'var(--accent)'}"></span>
         <div class="main"><b>${esc(f.name)}</b>
           <span class="sub">${f.error ? `<span class="chip danger" title="${esc(f.error)}">Couldn't update</span> ${esc(f.error)}` : `${f.count} event${f.count === 1 ? '' : 's'} · updated ${esc(ago(f.lastSync))}`}</span></div>
-        <select data-feedtag="${f.id}" aria-label="Subject for ${esc(f.name)}">${tagOptions(f.tagId)}</select>
+        <select data-feedtag="${f.id}" aria-label="Area for ${esc(f.name)}">${tagOptions(f.tagId)}</select>
         <button class="icon-btn" data-a="feed-sync" data-id="${f.id}" title="Update now" aria-label="Update ${esc(f.name)} now">${icon('refresh')}</button>
         <button class="icon-btn" data-a="feed-del" data-id="${f.id}" title="Disconnect" aria-label="Disconnect ${esc(f.name)}">${icon('x')}</button>
       </div>`).join('');
@@ -1392,21 +1394,22 @@
     if (e) return [D.eveLine(e, t, you), { id: 'eve' }];
     return [greeting(), null];
   }
-  // Countdowns to look forward to: exams (once you've set them), the weekend and the next public holiday.
-  const CD_ICON = { exam: 'book', weekend: 'sun', holiday: 'star' };
+  // Countdowns to look forward to: yours (exams, a trip... once you've set it), the weekend and the next public holiday.
+  const CD_ICON = { exam: 'calendar', weekend: 'sun', holiday: 'star' };
+  const cdIcon = (c) => (c.id === 'exam' && st().exam.papers ? 'book' : CD_ICON[c.id]);
   function cdTitle(c) {
     if (c.id === 'weekend') return `${c.long ? 'Long weekend' : 'Weekend'}: ${fmt(c.date, { long: true })}`;
     if (c.id === 'holiday') return `${c.name}: ${fmt(c.date, { long: true, year: true })}${c.mayChange ? '. The date may still change.' : ''}`;
     const ex = st().exam;
     const p = c.paper;
-    return `${p ? `${p.title}: ${fmt(p.date)}${p.time ? ` at ${UI.time(state, p.time)}` : ''}. ` : ''}${ex.name || 'Exams'}: ${fmt(ex.start)} to ${fmt(ex.end)}. Click to change.`;
+    return `${p ? `${p.title}: ${fmt(p.date)}${p.time ? ` at ${UI.time(state, p.time)}` : ''}. ` : ''}${D.examName(ex)}: ${fmt(ex.start)}${ex.end !== ex.start ? ` to ${fmt(ex.end)}` : ''}. Click to change.`;
   }
   function countdownRow() {
     const now = new Date();
     const list = D.countdowns(state, today(), now.getHours() * 60 + now.getMinutes());
     if (!list.length) return '';
     return `<ul class="cd-row" aria-label="Countdowns">${list.map((c) => {
-      const inner = `${icon(CD_ICON[c.id])}<span>${esc(c.text)}</span>`;
+      const inner = `${icon(cdIcon(c))}<span>${esc(c.text)}</span>`;
       const cl = `cd cd-${c.id}${c.days === 0 ? ' now' : ''}`;
       return `<li>${c.id === 'exam' ? `<button type="button" class="${cl}" data-go="settings" data-anchor="exams" title="${esc(cdTitle(c))}">${inner}</button>`
         : `<span class="${cl}" title="${esc(cdTitle(c))}">${inner}</span>`}</li>`;
@@ -1699,7 +1702,7 @@
     onTip: (id) => tipDone(id),
   });
 
-  // The subject garden, up close: opened from the flower bed in the yard.
+  // The life garden, up close: opened from the flower bed in the yard.
   const garden = window.Garden.create({
     getState: () => state,
     act,
@@ -2162,7 +2165,7 @@
   }
 
   const fmtMins = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
-  /** "4 rounds of 25 min: 1 h 40 min study, 15 min breaks" for a session from start to end. */
+  /** "4 rounds of 25 min: 1 h 40 min focus, 15 min breaks" for a session from start to end. */
   function focusPlanText(start, end) {
     const f = st().focus;
     const a = P.toMinutes(start);
@@ -2170,13 +2173,13 @@
     if (!Number.isFinite(a) || b <= a) return 'Pick a start and end time to see your rounds.';
     const p = G.focusPlan(b - a, f);
     if (!p.rounds) return `Too short for a ${f.work} min round. Make the session longer, or shorten rounds in the Focus Nook.`;
-    return `<b>${p.rounds} round${p.rounds > 1 ? 's' : ''} of ${f.work} min:</b> ${fmtMins(p.study)} study, ${p.rest ? `${fmtMins(p.rest)} of breaks` : 'no breaks'}. ${esc(petName())} will offer to start the timer when it begins.`;
+    return `<b>${p.rounds} round${p.rounds > 1 ? 's' : ''} of ${f.work} min:</b> ${fmtMins(p.study)} focus, ${p.rest ? `${fmtMins(p.rest)} of breaks` : 'no breaks'}. ${esc(petName())} will offer to start the timer when it begins.`;
   }
 
   function itemFormHTML() {
     const { kind, data: d, id, item } = modal;
     const pri = `<label>Priority<select id="m-pri">${PRIORITY.map(([v, l]) => `<option value="${v}" ${d.priority === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
-    const tag = `<label>Subject or project<select id="m-tag">${tagOptions(d.tagId)}</select></label>`;
+    const tag = `<label>Area<select id="m-tag">${tagOptions(d.tagId)}</select></label>`;
     const kinds = id ? '' : `<div class="themes" role="group" aria-label="Kind">${['event', 'todo', 'deadline'].map((k) => `<button type="button" class="theme-btn ${k === kind ? 'on' : ''}" data-a="m-kind" data-kind="${k}">${cap(KIND_LABEL[k])}</button>`).join('')}</div>`;
     let fields;
     if (kind === 'event') {
@@ -2185,7 +2188,7 @@
         <div class="two"><label>Date<input type="date" id="m-date" value="${d.date}" required></label>
           <label class="inline"><input type="checkbox" class="check" id="m-allday" ${d.allDay ? 'checked' : ''}> All day</label></div>
         ${d.allDay ? '' : `<div class="two"><label>Starts<input type="time" id="m-start" value="${d.start || ''}" required></label><label>Ends<input type="time" id="m-end" value="${d.end || ''}"></label></div>
-        <div class="focus-opt"><label class="inline"><input type="checkbox" class="check" id="m-focus" ${d.focus ? 'checked' : ''}> ${icon('timer')} Study with the focus timer</label>
+        <div class="focus-opt"><label class="inline"><input type="checkbox" class="check" id="m-focus" ${d.focus ? 'checked' : ''}> ${icon('timer')} Use the focus timer</label>
           ${d.focus ? `<p class="note" id="m-focus-plan">${focusPlanText(d.start, d.end)}</p>` : ''}</div>`}
         ${d.gSeries ? '' : `<div class="two"><label>Repeats<select id="m-repeat">${[['none', 'Does not repeat'], ['daily', 'Every day'], ['weekdays', 'Every weekday'], ['weekly', 'Every week'], ['monthly', 'Every month']].map(([v, l]) => `<option value="${v}" ${r.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           ${r.type !== 'none' ? `<label>Until (optional)<input type="date" id="m-until" value="${r.until || ''}"></label>` : ''}</div>
@@ -2327,7 +2330,7 @@
       <p class="sub">${left ? `Pick ${left === A.TOP3_MAX ? 'up to 3 things' : left === 1 ? 'one more thing' : `${left} more things`} that ${left === 1 ? 'matters' : 'matter'} most today.` : 'All 3 picked. Have a lovely day!'}</p>
       ${picks.length ? `<ol class="t3-picked">${picks.map((p) => `<li>${esc(p.item.text || p.item.title)}</li>`).join('')}</ol>` : ''}
       ${left ? `<div class="inline-form">
-          <input id="m-t3" class="grow" maxlength="200" placeholder="Something new, e.g. Finish the essay intro" autocomplete="off" aria-label="Something new for your top 3">
+          <input id="m-t3" class="grow" maxlength="200" placeholder="Something new, e.g. Book the dentist" autocomplete="off" aria-label="Something new for your top 3">
           <button class="btn primary">${icon('plus')} Add</button>
         </div>
         ${todos.length || dls.length ? `<p class="t3-or">Or pick from your list</p><div class="t3-opts">
@@ -2390,7 +2393,7 @@
     modal = { type: 'quick' };
     openModal(`<form data-form="quick">
       <h2>Quick add</h2>
-      <input id="q-text" placeholder="e.g. essay due fri 5pm #english" autocomplete="off" maxlength="300" aria-label="What do you want to add?">
+      <input id="q-text" placeholder="e.g. report due fri 5pm #work" autocomplete="off" maxlength="300" aria-label="What do you want to add?">
       <p class="note" id="q-preview">Try “call mum tomorrow 6pm” or “maths class every mon 9-11am”.</p>
       <div class="modal-btns"><button class="btn primary">${icon('plus')} Add</button><button type="button" class="btn ghost" data-a="m-cancel">Cancel</button></div>
     </form>`);
@@ -2686,7 +2689,7 @@
       }
       case 'del-tag': {
         const t = find(state.tags);
-        if (t && (await choose(`Delete “${t.name}”? Things tagged with it stay, without a subject.`, [{ label: 'Delete', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]))) act({ type: 'tag/delete', id });
+        if (t && (await choose(`Delete “${t.name}”? Things tagged with it stay, without an area.`, [{ label: 'Delete', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]))) act({ type: 'tag/delete', id });
         break;
       }
       case 'exam-clear': act({ type: 'settings/update', patch: { exam: { name: '', start: '', end: '' } } }); break;
@@ -2995,7 +2998,7 @@
       }
       case 'w-you': await finishWelcome(); break;
       case 'exam': {
-        const exam = { name: value('exam-name'), start: value('exam-start'), end: value('exam-end') };
+        const exam = { name: value('exam-name'), start: value('exam-start'), end: value('exam-end'), papers: !!(document.getElementById('exam-papers') || {}).checked };
         const err = document.getElementById('exam-err');
         if (!exam.start || !exam.end) { err.textContent = 'Pick the first and last day.'; return; }
         const [a, b] = exam.start <= exam.end ? [exam.start, exam.end] : [exam.end, exam.start];

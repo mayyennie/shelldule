@@ -1,5 +1,5 @@
 /*
- * Days to look forward to: the weekend, public holidays and exam season.
+ * Days to look forward to: the weekend, public holidays and your own countdown (to exams, a trip, a launch).
  * Singapore's and Malaysia's public holidays are built in, so the countdowns work without downloading
  * anything (the browser version can't read Google's holiday calendars).
  * Shared by the planner (<script>, as window.LCDays) and the tests (require).
@@ -168,18 +168,20 @@
   /** Does this sound like an exam paper? "Biology exam", "Maths paper 2", "Chem quiz" */
   const isPaper = (title) => Plan.isExam(title) || PAPER_WORDS.test(String(title || ''));
   const MAX_EXAM_DAYS = 120;
-  /** Your exam period, if you've set one: { name, start, end }. */
+  /** Your countdown, if you've set one: { name, start, end, papers }. papers: it's exams. */
   function examOf(settings) {
     const e = settings && settings.exam;
     return e && Plan.isKey(e.start) && Plan.isKey(e.end) && e.start <= e.end ? e : null;
   }
+  /** The countdown's name: yours, or "Exams" or "Big day". */
+  const examName = (e) => (e && e.name) || (e && e.papers ? 'Exams' : 'Big day');
   /**
    * The papers still to come in your exam period, soonest first: deadlines and events that sound like
    * exams. One that's started a while ago today has gone. [{ title, date, time }]
    */
   function papersLeft(state, today, nowMin) {
     const ex = examOf(state.settings);
-    if (!ex) return [];
+    if (!ex || !ex.papers) return [];
     const from = today > ex.start ? today : ex.start;
     if (from > ex.end) return [];
     const over = (date, time) => date === today && time && Plan.toMinutes(time) + 120 < nowMin;
@@ -225,16 +227,16 @@
     const text = n === 0 ? `${name} today!` : `${name} ${inDays(n)}`;
     return { id: 'holiday', text, days: n, date: next, name: h.days[next], mayChange: !!h.mayChange[next] };
   }
-  /** Exam season: counting down to it, the next paper during it, and a well done just after. */
+  /** Your countdown: counting down to it, the day it's on (for exams, the next paper), and a word just after. */
   function examChip(state, today, nowMin) {
     const ex = examOf(state.settings);
     if (!ex) return null;
-    const name = ex.name || 'Exams';
+    const name = examName(ex);
     const toStart = Plan.daysBetween(today, ex.start);
     if (toStart > 0) return { id: 'exam', text: `${name} ${inDays(toStart)}`, days: toStart, date: ex.start, phase: 'before' };
     const sinceEnd = Plan.daysBetween(ex.end, today);
     if (sinceEnd > 3) return null;
-    if (sinceEnd > 0) return { id: 'exam', text: `${name} done. Well done!`, days: 0, date: ex.end, phase: 'after' };
+    if (sinceEnd > 0) return { id: 'exam', text: ex.papers ? `${name} done. Well done!` : `${name} done. Hope it went well!`, days: 0, date: ex.end, phase: 'after' };
     const next = papersLeft(state, today, nowMin)[0];
     if (next) {
       const at = when(next.date, today);
@@ -244,11 +246,11 @@
     }
     const total = Plan.daysBetween(ex.start, ex.end) + 1;
     const day = Plan.daysBetween(ex.start, today) + 1;
-    const text = total > 1 ? `${name}: day ${day} of ${total}` : `${name} today. Good luck!`;
+    const text = total > 1 ? `${name}: day ${day} of ${total}` : ex.papers ? `${name} today. Good luck!` : `${name} today!`;
     return { id: 'exam', text, days: 0, date: today, phase: 'during' };
   }
   /**
-   * The countdowns for today, in this order: exams (once you've set them), the weekend, the next holiday.
+   * The countdowns for today, in this order: yours (once you've set it), the weekend, the next holiday.
    * nowMin: minutes since midnight, so a paper from this morning drops off.
    */
   function countdowns(state, today, nowMin = 0) {
@@ -284,6 +286,6 @@
 
   return {
     BUILT_IN, SOURCES, NATIONWIDE, MAX_EXAM_DAYS, hasBuiltIn, builtIn, holidays, isWeekend, daysOffAround,
-    isPaper, examOf, papersLeft, weekendChip, holidayChip, examChip, countdowns, eve, eveLine,
+    isPaper, examOf, examName, papersLeft, weekendChip, holidayChip, examChip, countdowns, eve, eveLine,
   };
 });

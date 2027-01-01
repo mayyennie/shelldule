@@ -129,7 +129,7 @@
         holidayRegion: null, // a country code like 'SG', 'none' when turned off, null until set
         holidayState: '', // in Malaysia, your state (holidays differ): a code like 'SGR', or '' for the nationwide ones
         weekend: 'sat-sun', // or 'fri-sat' (Kedah, Kelantan and Terengganu)
-        exam: { name: '', start: '', end: '' }, // your exam period, for the countdown
+        exam: { name: '', start: '', end: '', papers: false }, // your countdown to a big day; papers: it's exams (show which paper is next)
         homeTipsDone: false,
         waterHabit: false, // the Drink water habit was set up (once: delete it and it stays gone)
         recapSeen: '', // the last week whose recap you've seen (its first day)
@@ -333,7 +333,10 @@
     if (hs !== null && hs !== 'none' && !Plan.HOLIDAY_REGIONS[hs]) s.settings.holidayRegion = null;
     if (!Plan.MY_STATES[s.settings.holidayState]) s.settings.holidayState = '';
     if (!Plan.WEEKENDS[s.settings.weekend]) s.settings.weekend = 'sat-sun';
-    s.settings.exam = cleanExam(s.settings.exam) || { name: '', start: '', end: '' };
+    // The countdown used to be for exams only: one already set keeps its exam wording.
+    const oldExam = isObj(raw) && isObj(raw.settings) && isObj(raw.settings.exam) && !('papers' in raw.settings.exam) ? raw.settings.exam : null;
+    if (oldExam) s.settings.exam.papers = !!(oldExam.start && oldExam.end);
+    s.settings.exam = cleanExam(s.settings.exam) || { name: '', start: '', end: '', papers: false };
     s.holidays = cleanHolidays(s.holidays);
     s.google = cleanGoogle(s.google, s.tags);
     s.top3 = cleanTop3(s.top3);
@@ -361,18 +364,19 @@
     }
     return out;
   }
-  const EXAM_DAYS = 120; // an exam period is at most this long
-  /** An exam period: a name and its first and last day. Empty dates clear it. null if it doesn't make sense. */
+  const EXAM_DAYS = 120; // a countdown's days (an exam period, a trip) are at most this long
+  /** The countdown: a name, its first and last day, and whether it's exams. Empty dates clear it. null if it doesn't make sense. */
   function cleanExam(e) {
     if (!isObj(e)) return null;
     const name = str(e.name, 40);
-    if (!e.start && !e.end) return { name, start: '', end: '' };
+    const papers = !!e.papers;
+    if (!e.start && !e.end) return { name, start: '', end: '', papers };
     let start = Plan.isKey(e.start) ? e.start : '';
     let end = Plan.isKey(e.end) ? e.end : '';
     if (!start || !end) return null;
     if (end < start) [start, end] = [end, start];
     if (Plan.daysBetween(start, end) >= EXAM_DAYS) return null;
-    return { name, start, end };
+    return { name, start, end, papers };
   }
   function cleanHolidays(h) {
     const out = { region: '', days: {}, at: 0, error: '' };
@@ -447,7 +451,7 @@
       let id = b.id ? String(b.id).slice(0, 40) : uid();
       while (seen.has(id)) id += 'x';
       seen.add(id);
-      if (flowers.length) out.bouquets.push({ id, name: str(b.name, BOUQUET_NAME_MAX) || 'A term', from: Plan.isKey(b.from) ? b.from : '', to: Plan.isKey(b.to) ? b.to : '', flowers });
+      if (flowers.length) out.bouquets.push({ id, name: str(b.name, BOUQUET_NAME_MAX) || 'A season', from: Plan.isKey(b.from) ? b.from : '', to: Plan.isKey(b.to) ? b.to : '', flowers });
     }
     out.bouquets = out.bouquets.slice(-MAX_BOUQUETS);
     return out;
@@ -1502,7 +1506,7 @@
       const flowers = s.tags.map((t) => ({ t, p: g.plants[t.id] })).filter(({ p }) => p && gardenPoints(p) > 0)
         .map(({ t, p }) => ({ name: t.name, color: t.color, kind: p.kind, stage: gardenStage(gardenPoints(p)), todos: p.todos, deadlines: p.deadlines, focus: p.focus }));
       if (!flowers.length) return;
-      const name = str(a.name, BOUQUET_NAME_MAX) || `Term ${g.term}`;
+      const name = str(a.name, BOUQUET_NAME_MAX) || `Season ${g.term}`;
       const bouquet = { id: uid(), name, from: g.since, to: c.today, flowers: flowers.slice(0, 40) };
       g.bouquets = g.bouquets.concat(bouquet).slice(-MAX_BOUQUETS);
       for (const id of Object.keys(g.plants)) g.plants[id] = Object.assign(cleanPlant(null), { kind: g.plants[id].kind });

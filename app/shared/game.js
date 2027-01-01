@@ -308,9 +308,9 @@
       ['import_3', 'Calendar collector', 'Connect or import calendars 3 times', 3, ['treats', 5]],
     ]),
     ...series('planning', 'tags', [
-      ['tags_3', 'Neatly sorted', 'Make 3 subjects or projects', 3, ['treat', 'icecream']],
-      ['tags_6', 'Colour coded', 'Make 6 subjects or projects', 6, ['treats', 4]],
-      ['tags_10', 'Everything in its place', 'Make 10 subjects or projects', 10, ['treats', 6]],
+      ['tags_3', 'Neatly sorted', 'Make 3 areas', 3, ['treat', 'icecream']],
+      ['tags_6', 'Colour coded', 'Make 6 areas', 6, ['treats', 4]],
+      ['tags_10', 'Everything in its place', 'Make 10 areas', 10, ['treats', 6]],
     ]),
     ...series('play', 'pats', [
       ['pats_50', 'Best buds', 'Pat your companion 50 times', 50, ['outfit', 'scarf']],

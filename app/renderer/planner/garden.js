@@ -1,5 +1,5 @@
-// The subject garden, up close: every subject's plant in a big flower bed, opened from the bed in the yard.
-// Tap a plant to see its subject and what it grew from. "Start a new term" presses this term's flowers into a
+// The life garden, up close: every area's (tag's) plant in a big flower bed, opened from the bed in the yard.
+// Tap a plant to see its area and what it grew from. "Start a new season" presses this season's flowers into a
 // bouquet for the Trophy Shelf and plants fresh seeds; click a bouquet there to see it up close.
 // Plants only ever grow: it's meant to feel gentle.
 (function () {
@@ -13,7 +13,7 @@
   const PLOT_W = 86; // garden.css: .gd-plot
   // A kind word for each stage.
   const STAGE_LINE = [
-    'A seed, tucked in and waiting. Finish something for this subject to help it sprout.',
+    'A seed, tucked in and waiting. Finish something for this area to help it sprout.',
     'A tiny sprout! It has started to grow.',
     'New leaves, and getting stronger.',
     'A bud is forming. A flower is on its way.',
@@ -103,7 +103,7 @@
               <span class="progress thin"><span style="width:${pct}%"></span></span>
               <span class="sub">${p.next ? `${plural(p.next.need, 'more to-do')} until ${esc(p.next.stageName.toLowerCase())}` : 'Fully grown'}</span>
             </div>
-            <p class="gd-from">${from ? `<b>Grown from</b> ${esc(from)}` : '<b>Nothing yet.</b> Give a to-do or deadline this subject and tick it off.'}</p>
+            <p class="gd-from">${from ? `<b>Grown from</b> ${esc(from)}` : '<b>Nothing yet.</b> Give a to-do or deadline this area and tick it off.'}</p>
             ${pl.recent.length ? `<ul class="gd-recent">${pl.recent.slice().reverse().map((r) => `<li>${icon(icons[r.kind])}<span>${esc(r.kind === 'focus' ? `Focus session` : r.title)}</span>${r.at ? `<span class="sub">${esc(day(P.dateKey(new Date(r.at))))}</span>` : ''}</li>`).join('')}</ul>` : ''}
             <button type="button" class="btn small" data-g="todo" data-id="${esc(p.tag.id)}">${icon('plus')} Add a ${esc(p.tag.name)} to-do</button>
           </div>
@@ -114,8 +114,8 @@
       const grown = bed.some((p) => p.points > 0);
       if (ui.step === 'term') {
         return `<form class="gd-term" data-g-form="term">
-            <p><b>Start a new term?</b> This term's flowers are pressed into a bouquet for the Trophy Shelf, and every subject starts again as a seed.</p>
-            <label>Name this term<input id="gd-term-name" maxlength="${A.BOUQUET_NAME_MAX}" placeholder="Term ${g.term}" autocomplete="off"></label>
+            <p><b>Start a new season?</b> This season's flowers are pressed into a bouquet for the Trophy Shelf, and every area starts again as a seed.</p>
+            <label>Name this season<input id="gd-term-name" maxlength="${A.BOUQUET_NAME_MAX}" placeholder="Season ${g.term}" autocomplete="off"></label>
             <div class="modal-btns"><button class="btn primary">${icon('star')} Press my flowers</button><button type="button" class="btn ghost" data-g="term-cancel">Not yet</button></div>
           </form>`;
       }
@@ -124,17 +124,17 @@
         if (b) {
           return `<div class="gd-pressed">
               <img src="${bouquetURL(b, 3)}" alt="" width="${S.BOUQUET_W * 3}" height="${S.BOUQUET_H * 3}">
-              <div><p><b>${esc(b.name)} is pressed!</b> ${plural(b.flowers.length, 'flower')} saved on the Trophy Shelf. Fresh seeds are planted for your new term.</p>
+              <div><p><b>${esc(b.name)} is pressed!</b> ${plural(b.flowers.length, 'flower')} saved on the Trophy Shelf. Fresh seeds are planted for your new season.</p>
               <div class="modal-btns"><button type="button" class="btn primary" data-go="achievements">${icon('trophy')} See the Trophy Shelf</button><button type="button" class="btn ghost" data-g="term-done">Back to the garden</button></div></div>
             </div>`;
         }
       }
       return `<div class="gd-foot">
           <form class="inline-form tight gd-add" data-g-form="add">
-            <input id="gd-new" maxlength="40" placeholder="Add a subject, like Maths" autocomplete="off" aria-label="New subject">
+            <input id="gd-new" maxlength="40" placeholder="Add an area, like Gym" autocomplete="off" aria-label="New area">
             <button class="btn">${icon('plus')} Plant a seed</button>
           </form>
-          <button type="button" class="btn ghost" data-g="term" ${grown ? '' : 'disabled title="Grow a flower first"'}>${icon('star')} Start a new term</button>
+          <button type="button" class="btn ghost" data-g="term" ${grown ? '' : 'disabled title="Grow a flower first"'}>${icon('star')} Start a new season</button>
         </div>`;
     }
     function html() {
@@ -148,15 +148,15 @@
       const tile = (n, l) => `<div class="tile"><div class="n">${n}</div><div class="l">${l}</div></div>`;
       return `<div class="gd">
           <div class="gd-top">
-            <div><h2>${icon('sprout')} Subject garden</h2>
-              <p class="sub">Term ${g.term}${day(g.since) ? `, since ${esc(day(g.since))}` : ''}. Finish to-dos and deadlines with a subject, and its flower grows. Flowers never wilt.</p></div>
+            <div><h2>${icon('sprout')} Life garden</h2>
+              <p class="sub">Season ${g.term}${day(g.since) ? `, since ${esc(day(g.since))}` : ''}. Finish to-dos and deadlines with an area, and its flower grows. Flowers never wilt.</p></div>
             <button type="button" class="icon-btn" data-g="close" aria-label="Close the garden">${icon('x')}</button>
           </div>
-          <div class="tiles gd-tiles">${tile(bed.length, bed.length === 1 ? 'Flower planted' : 'Flowers planted')}${tile(blooming, 'In bloom')}${tile(done, 'Done this term')}${tile(pressed, pressed === 1 ? 'Flower pressed' : 'Flowers pressed')}</div>
+          <div class="tiles gd-tiles">${tile(bed.length, bed.length === 1 ? 'Flower planted' : 'Flowers planted')}${tile(blooming, 'In bloom')}${tile(done, 'Done this season')}${tile(pressed, pressed === 1 ? 'Flower pressed' : 'Flowers pressed')}</div>
           ${land(bed)}
-          ${bed.length ? detail(bed) : '<p class="sub gd-none">No subjects yet. Add one below, like Maths or Biology, and a seed goes into the bed.</p>'}
+          ${bed.length ? detail(bed) : '<p class="sub gd-none">No areas yet. Add one below, like Maths, Work or Gym, and a seed goes into the bed.</p>'}
           ${foot(s, bed)}
-          <p class="sub gd-legend">Each to-do helps a flower grow by 1, each deadline by 3, and every 25 minutes of focus on a study session by 1.</p>
+          <p class="sub gd-legend">Each to-do helps a flower grow by 1, each deadline by 3, and every 25 minutes of focus by 1.</p>
         </div>`;
     }
     function draw() {
@@ -216,7 +216,7 @@
         ui.pressed = null;
         if (tagId) ui.sel = tagId;
         box.classList.add('garden-modal');
-        box.setAttribute('aria-label', 'Subject garden');
+        box.setAttribute('aria-label', 'Life garden');
         box.addEventListener('click', onClick);
         box.addEventListener('submit', onSubmit);
         box.addEventListener('keydown', onKey);
@@ -231,13 +231,13 @@
     };
   }
 
-  /** The Trophy Shelf's pressed bouquets, newest first. Empty until your first new term. */
+  /** The Trophy Shelf's pressed bouquets, newest first. Empty until your first new season. */
   function shelfHTML(s) {
     const list = ((s.garden && s.garden.bouquets) || []).slice().reverse();
     if (!list.length) return '';
     return `<section class="card pad gd-shelf">
         <h2>${icon('sprout')} Pressed bouquets <span class="count">${list.length}</span></h2>
-        <p class="sub">Each term's flowers from your subject garden, pressed and kept.</p>
+        <p class="sub">Each season's flowers from your life garden, pressed and kept.</p>
         <div class="gd-bouquets">${list.map((b) => `<button type="button" class="gd-bq" data-a="bouquet" data-id="${esc(b.id)}" aria-label="${esc(`See ${b.name} up close`)}">
             <img src="${bouquetURL(b, 3)}" alt="" width="${S.BOUQUET_W * 3}" height="${S.BOUQUET_H * 3}">
             <span class="gd-bq-t"><b>${esc(b.name)}</b>
@@ -272,7 +272,7 @@
     return `<div class="gd gd-bqv">
         <div class="gd-top">
           <div><h2>${icon('sprout')} ${esc(b.name)}</h2>
-            <p class="sub">${esc(dates(b))}${dates(b) ? '. ' : ''}${plural(b.flowers.length, 'flower')} pressed from your subject garden.</p></div>
+            <p class="sub">${esc(dates(b))}${dates(b) ? '. ' : ''}${plural(b.flowers.length, 'flower')} pressed from your life garden.</p></div>
           <button type="button" class="icon-btn" data-a="m-cancel" aria-label="Close">${icon('x')}</button>
         </div>
         <div class="gd-bqv-frame"><img src="${bouquetURL(b, 6)}" alt="${esc(`A pressed bouquet of ${b.flowers.map((f) => f.name).join(', ')}`)}" width="${S.BOUQUET_W * 6}" height="${S.BOUQUET_H * 6}"></div>

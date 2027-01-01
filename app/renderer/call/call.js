@@ -30,15 +30,15 @@
   // What they chat about in the call: what they're doing, a cheer for you, or a word to a friend.
   // {name} is you, {friend} another companion in the call.
   const CHAT = {
-    typing: ['Typing up my notes. Clack clack!', 'Just finished a whole paragraph!', 'My essay is coming along nicely.', 'Oops, a typo. Fixed it!', 'Almost done with this page!', 'Saving my work. Safety first!'],
+    typing: ['Typing up my notes. Clack clack!', 'Just finished a whole paragraph!', 'This report is coming along nicely.', 'Oops, a typo. Fixed it!', 'Almost done with this page!', 'Saving my work. Safety first!'],
     reading: ['This chapter is really good.', 'Just turned another page!', 'Learning so much from this book.', 'Hmm, let me read that bit again.', 'Only a few pages left in this chapter!', 'Ooh, I didn\'t know that!'],
     writing: ['Writing it all down so I remember.', 'My notes are looking so neat!', 'Just drew a little diagram.', 'Underlining the important bits!', 'One more page of notes to go.', 'Colour coding my notes. So pretty!'],
-    cheer: ['You\'re doing great, {name}!', 'Keep going, {name}. We\'re right here.', 'So proud of how hard you\'re working!', 'Look at us, all studying together!', 'You\'ve got this!', 'Little steps add up, {name}!', 'Nice and steady. You\'re doing so well.'],
+    cheer: ['You\'re doing great, {name}!', 'Keep going, {name}. We\'re right here.', 'So proud of how hard you\'re working!', 'Look at us, all working together!', 'You\'ve got this!', 'Little steps add up, {name}!', 'Nice and steady. You\'re doing so well.'],
     friend: ['{friend}, can I borrow a pencil?', 'Hey {friend}, you\'re working so hard!', '{friend}, want to swap notes later?', 'How\'s it going, {friend}?', '{friend}, you\'re so focused today!'],
     mug: ['Mmm, this cocoa is so warm.', 'Cocoa break! The best kind of break.', 'Careful, {name}, it\'s hot!', 'A little sip, then back to work.'],
     stretch: ['Big stretch! Ahh, that\'s better.', 'Stretch with me, {name}!', 'Reach up high! Now wiggle!', 'My back says thank you.'],
     rest: ['Good work, {name}! Enjoy your break.', 'Rest your eyes a little.', 'Grab some water, {name}!', 'That was a great round!'],
-    idle: ['Hi {name}! Ready when you are.', 'Press start and we\'ll study together!', 'I brought my notes!', 'What are we studying today, {name}?', 'Snacks ready, books open!'],
+    idle: ['Hi {name}! Ready when you are.', 'Press start and we\'ll work together!', 'I brought my notes!', 'What are we working on today, {name}?', 'Snacks ready, books open!'],
     paused: ['I\'ll wait right here for you.', 'Take your time, {name}.', 'No rush. We\'ll be here!'],
   };
   const TURNS = ['writing', 'reading', 'typing'];
@@ -148,7 +148,7 @@
          <button class="cbtn" data-act="skip" aria-label="${work ? 'Skip to break' : 'End break'}">${icon('skip')}<span>${work ? 'Break' : 'End break'}</span></button>`;
     return `<div class="call ${idle ? 'idle' : work ? 'work' : 'rest'} ${f.paused ? 'paused' : ''}">
       <header class="top">
-        <div class="title">${icon('video')}<b>Study call</b><span class="count">${pets === 0 ? 'Just you' : pets === 1 ? `You and ${esc(crew[1].name)}` : `You and ${pets} friends`}</span></div>
+        <div class="title">${icon('video')}<b>Focus call</b><span class="count">${pets === 0 ? 'Just you' : pets === 1 ? `You and ${esc(crew[1].name)}` : `You and ${pets} friends`}</span></div>
         <div class="when"><span class="phase">${esc(phaseLabel())}</span><b class="clock" data-clock>${UI.mmss(left())}</b></div>
       </header>
       <div class="progress" aria-hidden="true"><span data-bar style="width:${pct()}%"></span></div>
@@ -202,7 +202,7 @@
     UI.applyTheme(state);
     UI.keepInputs(root, () => { root.innerHTML = html(); });
     layout();
-    document.title = state.focus.phase === 'idle' ? 'Shelldule: study call' : `${UI.mmss(left())} · Study call`;
+    document.title = state.focus.phase === 'idle' ? 'Shelldule: focus call' : `${UI.mmss(left())} · Focus call`;
     music();
   }
 
@@ -463,7 +463,7 @@
     if (c) c.textContent = UI.mmss(left());
     const b = root.querySelector('[data-bar]');
     if (b) b.style.width = pct() + '%';
-    if (state.focus.phase !== 'idle') document.title = `${UI.mmss(left())} · Study call`;
+    if (state.focus.phase !== 'idle') document.title = `${UI.mmss(left())} · Focus call`;
     // Encouragement halfway, near the end, and every 5 minutes while you focus, from anyone in the call.
     const due = UI.focusCheerDue(state, mem);
     if (due) cheer(due, G.pick(crew.filter((p) => p.kind === 'pet').map((p) => p.id)));
@@ -490,5 +490,5 @@
   Snd.setVolume(st().callSounds.volume / 100);
   Snd.onChange(() => render()); // the sound started (or stopped): show or hide the "tap to hear" note
   render();
-  if (state.focus.phase === 'work') setTimeout(() => cheer("Hi! We're all studying with you."), 400);
+  if (state.focus.phase === 'work') setTimeout(() => cheer("Hi! We're all here with you."), 400);
 })();
