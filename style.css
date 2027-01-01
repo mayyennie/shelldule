@@ -64,6 +64,7 @@ main > section { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .cta .cta-row { display: grid; grid-template-columns: minmax(0, max-content); } /* stacked, same width */
 .cta-row .btn { justify-content: center; }
 .center { text-align: center; }
+.avail { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; color: var(--ink); background: var(--card); border: 2px dashed var(--edge); padding: 4px 12px; }
 
 /* The welcome stage */
 .stage {
@@ -183,6 +184,47 @@ main > section { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
 .last-pet { width: 120px; image-rendering: pixelated; display: block; margin: 0 auto 8px; }
 footer { text-align: center; padding: 28px 20px 36px; border-top: 2px solid var(--line-2); color: var(--ink-2); font-size: 15px; }
 footer p { margin: 0 0 4px; }
+
+footer a { color: var(--ink-2); }
+footer a:hover { color: var(--accent-ink); }
+
+/* Policy pages: privacy, terms, data & compliance */
+main.doc { width: min(820px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 72px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+main.doc > section { width: auto; margin: 0; }
+.doc-head { display: flex; align-items: center; gap: 20px; }
+.doc-head img { flex: none; image-rendering: pixelated; }
+.doc-head h1 { margin: 0 0 2px; }
+.doc-head .fine { margin: 0; }
+.doc-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+.doc-tabs a { padding: 6px 14px; font-size: 15px; font-weight: 700; text-decoration: none; color: var(--ink-2); background: var(--card); border: 2px solid var(--line-2); }
+.doc-tabs a:hover { color: var(--accent-ink); border-color: var(--edge); }
+.doc-tabs a[aria-current="page"] { color: var(--on-accent); background: var(--accent); border-color: var(--edge); box-shadow: var(--bevel), 3px 3px 0 var(--edge); }
+.doc-card { background: var(--card); border: 2px solid var(--edge); padding: 22px 26px; box-shadow: var(--bevel), 4px 4px 0 var(--edge); }
+.doc-card h2 { font-size: 22px; }
+.doc-card h3 { margin: 22px 0 6px; }
+.doc-card p, .doc-card li, .doc-card dd { color: var(--ink-2); }
+.doc-card > :last-child, .doc-card .note > :last-child { margin-bottom: 0; }
+.doc-card ul, .doc-card ol { margin: 0 0 1em; padding-left: 22px; }
+.doc-card li { margin-bottom: 8px; }
+.doc-card b, .doc-card i { color: var(--ink); }
+.doc-card a { overflow-wrap: anywhere; }
+.doc-card code { font-size: 14px; background: var(--soft); border: 1px solid var(--line-2); padding: 1px 6px; overflow-wrap: anywhere; }
+.doc-card .note { background: var(--soft); border: 2px dashed var(--edge); padding: 12px 16px; margin: 0 0 1em; }
+.doc-card .note, .doc-card .note p { color: var(--ink); }
+mark.todo { background: #fff1b8; color: #7a5a00; padding: 0 4px; font-weight: 700; }
+.table-wrap { overflow-x: auto; margin: 4px 0 14px; border: 2px solid var(--edge); }
+.data-table { width: 100%; min-width: 680px; border-collapse: collapse; font-size: 14.5px; line-height: 1.45; }
+.data-table th, .data-table td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line-2); }
+.data-table th { background: var(--soft); color: var(--ink); font-size: 13.5px; border-bottom: 2px solid var(--edge); }
+.data-table td { color: var(--ink-2); }
+.data-table td:first-child { color: var(--ink); font-weight: 700; }
+.data-table tbody tr:last-child td { border-bottom: 0; }
+.data-table tbody tr:nth-child(even) td { background: var(--card-2); }
+.laws { margin: 18px 0 0; }
+.laws dt { font-weight: 700; color: var(--ink); margin-top: 14px; }
+.laws dt span { font-weight: 600; color: var(--ink-2); }
+.laws dd { margin: 2px 0 0; }
+.foot-links a { margin: 0 2px; }
 
 @media (max-width: 900px) {
   .hero, .split { grid-template-columns: 1fr; gap: 32px; }
