@@ -547,7 +547,7 @@
       'oooooooooooooo', 'oBBBBBBBBBBBBo', '.oBBwBBBBwBBo.', '..oBBBBBBBBo..', '...oBBwBBBo...'.replace('BBwBBB', 'BBBBBB'), '....oBBBBo....', '.....oooo.....'] },
     bowtie: { slot: 'neck', x: 12, y: 24, pal: { o: INK, R: '#ff7f9f', K: '#e0567a' }, rows: [
       'oo....oo', 'oRRooRRo', 'oRRKKRRo', 'oRRooRRo', 'oo....oo'] },
-    tie: { slot: 'neck', x: 14, y: 24, pal: { o: INK, T: '#7fa8ff', t: '#5b86e0' }, rows: [
+    tie: { slot: 'neck', x: 14, y: 26, pal: { o: INK, T: '#7fa8ff', t: '#5b86e0' }, rows: [
       'oooo', 'oTTo', '.oo.', 'oTTo', 'oTto', 'oTTo', 'otTo', '.oo.'] },
     // A ribbon bow, worn on one side of the head.
     // The right loop sits a little lower, so the bow follows the curve of the head.

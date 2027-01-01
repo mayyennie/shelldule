@@ -105,6 +105,7 @@
         studyProp: 'laptop', // what your companion studies with: 'laptop' or 'book'
         studyMode: false, // keep studying without the focus timer (in class, at the library)
         studyCall: true, // Start in the Focus Nook opens the study call, where everyone studies with you
+        studyRing: true, // a planned study session starts with your study group calling you (a little pop-up)
         callSounds: Object.assign({}, CALL_SOUNDS),
         callScene: 'bedroom', // your background in the study call
         callWall: '', // its wall colour: '' for your companion's colour, or one of CALL_WALLS
@@ -320,6 +321,7 @@
     if (!STUDY_PROPS.includes(s.settings.studyProp)) s.settings.studyProp = 'laptop';
     s.settings.studyMode = !!s.settings.studyMode;
     s.settings.studyCall = s.settings.studyCall !== false;
+    s.settings.studyRing = s.settings.studyRing !== false;
     s.settings.callSounds = cleanCallSounds(s.settings.callSounds);
     if (!CALL_SCENES.includes(s.settings.callScene)) s.settings.callScene = 'bedroom';
     if (!CALL_WALLS.includes(s.settings.callWall)) s.settings.callWall = '';
@@ -1274,7 +1276,7 @@
     'settings/update'(s, a) {
       const p = isObj(a.patch) ? a.patch : {};
       const st = s.settings;
-      for (const k of ['showPet', 'showTodoWidget', 'todoOnTop', 'showDeadlineWidget', 'deadlineOnTop', 'startAtLogin', 'use24h', 'onboarded', 'sidebarCollapsed', 'showTimer', 'studyMode', 'studyCall']) if (k in p) st[k] = !!p[k];
+      for (const k of ['showPet', 'showTodoWidget', 'todoOnTop', 'showDeadlineWidget', 'deadlineOnTop', 'startAtLogin', 'use24h', 'onboarded', 'sidebarCollapsed', 'showTimer', 'studyMode', 'studyCall', 'studyRing']) if (k in p) st[k] = !!p[k];
       if (isObj(p.callSounds)) st.callSounds = cleanCallSounds(Object.assign({}, st.callSounds, p.callSounds));
       if ('callScene' in p && CALL_SCENES.includes(p.callScene)) st.callScene = p.callScene;
       if ('callWall' in p && (p.callWall === '' || CALL_WALLS.includes(p.callWall))) st.callWall = p.callWall;
