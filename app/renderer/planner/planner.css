@@ -1050,6 +1050,13 @@ html[data-mode='dark'] .gt-art { background: linear-gradient(to bottom, #1d1a3f 
 .recap-banner-t { display: grid; gap: 2px; flex: 1; min-width: 0; }
 .recap-banner .btn { flex: none; }
 html[data-mode='dark'] .recap-banner { box-shadow: var(--glow); }
+/* Extra backups: the ask on Home, and the set-up box. */
+.safer-banner-ic { width: 32px; height: 32px; display: grid; place-items: center; flex: none; color: var(--accent-ink); }
+.safer-banner-ic svg { width: 22px; height: 22px; }
+.safer-err { color: var(--danger); font-weight: 700; }
+.modal .safer-pick { padding: 2px 0 4px; border-top: 0; }
+.modal .safer-pick .lbl span { overflow-wrap: anywhere; }
+@media (max-width: 640px) { .recap-banner { flex-wrap: wrap; } }
 @media (max-width: 480px) { .recap-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* The weekly recap's confetti: over everything, never in the way of a click. */
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; }

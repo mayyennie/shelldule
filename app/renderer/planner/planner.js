@@ -66,6 +66,13 @@
   let state = await api.getState();
   let version = '';
   let gInfo = { ready: false, note: '', signedIn: false }; // is Google sign-in set up in this copy of Shelldule, and are you signed in?
+  let safer = null; // extra backups, from the desktop app: { can, on, place, last, error } (null in the browser version)
+  /** Ask the desktop app how extra backups are doing, and show it if it changed. */
+  const loadSafer = () => api.command('saferInfo').then((i) => {
+    const was = JSON.stringify(safer);
+    safer = i && typeof i === 'object' && !i.error ? i : null;
+    if (JSON.stringify(safer) !== was && (view.tab === 'settings' || view.tab === 'home') && !modal) render();
+  }).catch(() => {});
   const view = { tab: 'boot', signin: null, siKeep: true, day: UI.today(), showDoneDeadlines: false, habitDays: [], calHelp: 0, feedBusy: false, gBusy: '', anchor: null, openSteps: new Set(), weekOpen: new Set(), noteDay: null };
   // The Home page's companion: what they're saying and doing right now.
   const home = { greetPart: '', greetWord: '', tips: new Set(), started: false, asked: '', askTimer: null };
@@ -207,6 +214,8 @@
     if (view.tab === 'settings' && anchor === 'calendars') view.setTab = 'calendars';
     if (view.tab === 'settings' && anchor === 'companion') view.setTab = 'pets';
     if (view.tab === 'settings' && anchor === 'exams') view.setTab = 'plan';
+    if (view.tab === 'settings' && anchor === 'backups') view.setTab = 'app';
+    if (view.tab === 'settings' || view.tab === 'home') loadSafer();
     if (view.tab === 'home' && (was !== 'home' || !home.started)) { home.started = true; yard.reset(...yardHello()); tipNext(); askTop3(); }
     else if (view.tab !== 'home') yard.coach(null);
     render();
@@ -1233,6 +1242,7 @@
       app: () => `<section class="card pad"><h2>${icon('gear')} App</h2>
           ${row('Open when my computer starts', `${esc(petName())} pops up by itself when you sign in. Works in the installed app.`, sw('startAtLogin', 'Open when my computer starts'))}
           ${row('Your data', 'Saved in this browser, on this device only. No account needed.', `<button class="btn small" data-a="data-folder">${icon('folder')} Open folder</button>`)}
+          ${saferRow(row)}
           ${row('Move to a new computer', 'Save a copy locked with a password, then open it in Shelldule on the new computer.', `<div class="set-btns"><button class="btn small" data-a="copy-save">${icon('upload')} Save a copy</button><button class="btn small" data-a="copy-open">${icon('folder')} Open a copy</button></div>`)}
           ${row('Close Shelldule', 'Closes everything, including the pet on your desktop. Open it again from the Start menu.', `<button class="btn small danger" data-a="quit">${icon('x')} Close</button>`)}
           ${row('Shelldule', version ? `Version ${esc(version)} · free to use` : 'Free to use', '')}
@@ -1624,7 +1634,7 @@
           </div>
         </div>
       </section>
-      ${recapBanner()}
+      ${recapBanner() || saferBanner()}
       ${top3Card()}
       <div class="home-grid">
         <section class="card pad"><h2>${icon('clock')} Up next</h2>
@@ -2061,6 +2071,41 @@
         <button type="button" class="btn small primary" data-a="recap-open">See it</button>
         <button type="button" class="icon-btn" data-a="recap-dismiss" title="Not now" aria-label="Hide the weekly recap">${icon('x')}</button>
       </div>`;
+  }
+
+  // ---------- extra backups (desktop app only) ----------
+  /** Asked once on Home, after the first tips: keep extra backups in a folder you choose? */
+  function saferBanner() {
+    if (!safer || !safer.can || st().saferBackups !== null || !st().homeTipsDone) return '';
+    return `<div class="card recap-banner" id="backups">
+        <span class="safer-banner-ic">${icon('lock')}</span>
+        <span class="recap-banner-t"><b>Keep extra backups?</b><span class="sub">Save a locked copy each day to a folder you choose, like OneDrive or Google Drive, in case this computer breaks or gets lost.</span></span>
+        <button type="button" class="btn small primary" data-a="safer-setup">Set it up</button>
+        <button type="button" class="btn small ghost" data-a="safer-no">No thanks</button>
+      </div>`;
+  }
+  /** The Settings row: a switch, where the backups go, and when the last one was saved. */
+  function saferRow(row) {
+    if (!safer || !safer.can) return '';
+    const on = safer.on;
+    let desc = 'Save a locked copy each day to a folder you choose, like OneDrive or Google Drive, in case this computer breaks or gets lost. Off until you turn it on.';
+    if (on && safer.error) desc = `<span class="safer-err">${esc(safer.error)}</span>`;
+    else if (on) desc = `Each day to <strong>${esc(safer.place)}</strong>, keeping the last 7. Last saved ${esc(ago(safer.last))}. To use one, choose Open a copy below.`;
+    return row('Extra backups', desc, `<div class="pair">${on ? `<button class="btn small" data-a="safer-open">${icon('folder')} Open folder</button>` : ''}<label class="switch"><input type="checkbox" data-a="safer-toggle" ${on ? 'checked' : ''} aria-label="Extra backups"><span></span></label></div>`)
+      .replace('<div class="set-row"', '<div class="set-row" id="backups"');
+  }
+  function openSaferSetup() {
+    modal = { type: 'safer' };
+    openModal(`<form data-form="safer">
+      <h2>Extra backups</h2>
+      <p class="sub">Each day, Shelldule saves a copy of everything into a folder you choose, and keeps the last 7. Pick a folder that's also kept somewhere else, like OneDrive or Google Drive, so your plans stay safe even if this computer breaks.</p>
+      <div class="set-row safer-pick"><div class="lbl"><b>Folder</b><span id="m-splace">None chosen yet</span></div><button type="button" class="btn small" data-a="safer-pick">${icon('folder')} Choose</button></div>
+      <label>Password<input type="password" id="m-spw" required autocomplete="new-password" aria-describedby="m-serr"></label>
+      <label>Type it again<input type="password" id="m-spw2" required autocomplete="new-password" aria-describedby="m-serr"></label>
+      <p class="note">The backups are locked with this password. You'll need it to open one on another computer. Shelldule keeps it locked on this computer so it can save each day. If it's forgotten, the backups can't be opened.</p>
+      <p class="m-err" id="m-serr" aria-live="polite"></p>
+      <div class="modal-btns"><button class="btn primary">${icon('check')} Turn on</button><button type="button" class="btn ghost" data-a="m-cancel">Cancel</button></div>
+    </form>`);
   }
 
   /** A small "are you sure?" box. Resolves with the chosen value, or null. */
@@ -2634,6 +2679,38 @@
       }
       case 'exam-clear': act({ type: 'settings/update', patch: { exam: { name: '', start: '', end: '' } } }); break;
       case 'data-folder': api.command('openDataFolder'); break;
+      case 'safer-setup': openSaferSetup(); break;
+      case 'safer-no':
+        await act({ type: 'settings/update', patch: { saferBackups: false } });
+        toast('No problem. You can turn on extra backups any time in Settings, under App.');
+        break;
+      case 'safer-pick': {
+        const r = await api.command('saferPick');
+        const place = document.getElementById('m-splace');
+        const err = document.getElementById('m-serr');
+        if (!r || r.canceled || !place) break;
+        if (r.error) { if (err) err.textContent = r.error; break; }
+        place.textContent = r.place;
+        if (modal) modal.place = r.place;
+        if (err) err.textContent = '';
+        const pw = document.getElementById('m-spw');
+        if (pw) pw.focus();
+        break;
+      }
+      case 'safer-toggle':
+        if (safer && safer.on) {
+          const off = await choose('Turn off extra backups? The backups already saved stay in their folder.', [{ label: 'Turn off', value: true, cls: 'danger' }, { label: 'Cancel', value: null, cls: 'ghost' }]);
+          if (off) {
+            safer = (await api.command('saferStop')) || safer;
+            toast('Extra backups are off.');
+          }
+          render();
+        } else {
+          render();
+          openSaferSetup();
+        }
+        break;
+      case 'safer-open': api.command('saferOpen'); break;
       case 'quit': api.command('quit'); break;
       case 'finish-welcome': await finishWelcome(); break;
       case 'm-cancel': closeModal(); break;
@@ -2788,6 +2865,24 @@
         if (!r || r.error) { err.textContent = (r && r.error) || "Couldn't save the copy. Try again."; break; }
         closeModal();
         toast(`Saved “${r.name}”. Open it in Shelldule on your new computer.`);
+        break;
+      }
+      case 'safer': {
+        const pw = document.getElementById('m-spw').value;
+        const err = document.getElementById('m-serr');
+        if (!modal || !modal.place) { err.textContent = 'Choose a folder first.'; return; }
+        if (pw.length < 6) { err.textContent = 'Use at least 6 characters.'; return; }
+        if (pw !== document.getElementById('m-spw2').value) { err.textContent = "The two passwords don't match."; return; }
+        err.textContent = '';
+        const btn = form.querySelector('.btn.primary');
+        btn.disabled = true;
+        const r = await api.command('saferStart', { password: pw });
+        btn.disabled = false;
+        if (!r || r.error) { err.textContent = (r && r.error) || "Couldn't turn on extra backups. Try again."; break; }
+        safer = r;
+        closeModal();
+        render();
+        toast(`Extra backups are on. The first one is saved in ${r.place}.`);
         break;
       }
       case 'copy-open': {
@@ -3077,7 +3172,7 @@
   // (closing the planner only hides it, so it may have been open since before the week ended).
   setTimeout(popRecap, 1800);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) popRecap(); });
-  window.addEventListener('focus', () => popRecap());
+  window.addEventListener('focus', () => { popRecap(); loadSafer(); });
 
   // Keep the focus clock ticking, and refresh countdowns every minute (unless someone is typing).
   setInterval(() => {

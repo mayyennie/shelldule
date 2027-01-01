@@ -146,6 +146,9 @@
         timerPos: null,
         timerSize: null, // { w, h } once you resize it
         onboarded: false,
+        // Extra backups to a folder you choose: null until you're asked, then true (on) or false (no thanks, or turned off).
+        // The folder and its password stay in the desktop app's data folder, locked, never in here.
+        saferBackups: null,
       },
       tags: [],
       feeds: [],
@@ -323,6 +326,7 @@
     s.settings.studyCall = s.settings.studyCall !== false;
     s.settings.studyRing = s.settings.studyRing !== false;
     s.settings.callSounds = cleanCallSounds(s.settings.callSounds);
+    if (s.settings.saferBackups !== true && s.settings.saferBackups !== false) s.settings.saferBackups = null;
     if (!CALL_SCENES.includes(s.settings.callScene)) s.settings.callScene = 'bedroom';
     if (!CALL_WALLS.includes(s.settings.callWall)) s.settings.callWall = '';
     const hs = s.settings.holidayRegion;
@@ -1314,6 +1318,8 @@
         if (Plan.isTime(n.quietEnd)) st.nudges.quietEnd = n.quietEnd;
       }
       if ('recapSeen' in p && Plan.isKey(p.recapSeen)) st.recapSeen = p.recapSeen;
+      // "No thanks" to extra backups. Turning them on or off goes through the desktop app (it keeps the folder and password).
+      if (p.saferBackups === false && st.saferBackups !== true) st.saferBackups = false;
       if (isObj(p.meals)) {
         if ('enabled' in p.meals) st.meals.enabled = !!p.meals.enabled;
         for (const m of MEALS) if (Plan.isTime(p.meals[m])) st.meals[m] = p.meals[m];
@@ -1511,6 +1517,7 @@
       for (const k of Object.keys(s.fired)) if (s.fired[k] < cutoff) delete s.fired[k];
     },
     'system/greeted'(s, a, c) { s.greeted = c.today; },
+    'system/safer-backups'(s, a) { s.settings.saferBackups = a.on === true || a.on === false ? a.on : null; },
   };
 
   function startBreak(s, c) {

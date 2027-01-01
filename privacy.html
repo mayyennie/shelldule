@@ -92,13 +92,25 @@
     </section>
 
     <section class="doc-card">
+      <h2>Extra backups (optional)</h2>
+      <p>The daily backup in the data folder is on the same computer, so it's lost if the computer breaks. The Windows app can also keep extra backups in another place. They're off until you turn them on: Shelldule asks you once, and you can turn them on or off any time in Settings, under <i>App</i>.</p>
+      <ul>
+        <li>Each day, Shelldule saves a copy of all your data in a folder you choose, such as a folder that OneDrive or Google Drive keeps in sync, or a USB stick. It keeps the last 7 days and deletes older ones. It only deletes its own backups, never other files in that folder.</li>
+        <li>Each backup is a <code>.shelldule</code> file locked (AES-256 encryption) with a password you pick, like <i>Save a copy</i>. To use one, click <i>Open a copy</i> in Settings and type the password.</li>
+        <li>So it can save each day, Shelldule keeps that password and the folder's location in the data folder, in a file called <code>extra-backups.bin</code>, locked with your computer's own encryption like your data.</li>
+        <li>Turning extra backups off deletes that file. The backups already saved stay in their folder until you delete them.</li>
+        <li>Shelldule never sends the backups anywhere itself. If a cloud drive syncs the folder, that service copies the files, and its own privacy policy applies to them.</li>
+      </ul>
+    </section>
+
+    <section class="doc-card">
       <h2>The browser version</h2>
       <p>You can also use Shelldule in a web browser, on a phone, a Mac or any computer. It works a little differently from the Windows app:</p>
       <ul>
         <li>Your data is saved in that browser's own storage, on that device only. It isn't sent anywhere, and the developer never receives it.</li>
         <li>It's <b>not encrypted</b>. Anyone who can use that browser on that device could see it, so use a passcode or password on your device.</li>
         <li>Each browser keeps its own plans. Nothing syncs between your devices or with the Windows app.</li>
-        <li>It doesn't connect to Google Calendar, calendar links or Google's holiday calendar, and it doesn't make daily backups. Malaysia's and Singapore's public holidays are built in, and you can still add a calendar file (.ics) from your device.</li>
+        <li>It doesn't connect to Google Calendar, calendar links or Google's holiday calendar, and it doesn't make daily or extra backups. Malaysia's and Singapore's public holidays are built in, and you can still add a calendar file (.ics) from your device.</li>
         <li>It doesn't check your region. Like the Windows app, it's meant for people in Malaysia and Singapore for now.</li>
         <li>To delete everything, clear this website's data in your browser's settings. A private or incognito window forgets everything when you close it.</li>
       </ul>
@@ -143,7 +155,7 @@
         <li>Sign out of Google in Shelldule's Settings.</li>
         <li>Uninstall Shelldule: open Windows Settings, go to Apps, find Shelldule and click Uninstall.</li>
         <li>Delete the data folder: <code>C:\Users\&lt;you&gt;\AppData\Roaming\Shelldule</code>. This removes your data and the backups.</li>
-        <li>Delete any <code>.shelldule</code> copies you saved.</li>
+        <li>Delete any <code>.shelldule</code> copies you saved, and the extra backups in the folder you chose, if you turned them on.</li>
         <li>If you used the browser version, clear this website's data in your browser's settings.</li>
       </ol>
       <p>Events already synced to Google Calendar stay in your Google account until you delete them there.</p>
