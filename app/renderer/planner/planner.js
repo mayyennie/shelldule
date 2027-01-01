@@ -1711,6 +1711,18 @@
     openModal('');
     garden.mount(modalRoot.querySelector('.modal'), tagId);
   }
+  /** A pressed bouquet from the Trophy Shelf, up close. nav: 'older' or 'newer' when flipping from another one. */
+  function openBouquet(id, nav) {
+    const html = window.Garden.bouquetHTML(state, id);
+    if (!html) return;
+    modal = { type: 'bouquet', id };
+    openModal(html);
+    const box = modalRoot.querySelector('.modal');
+    box.classList.add('bouquet-modal');
+    box.setAttribute('aria-label', 'Pressed bouquet');
+    const again = nav && (box.querySelector(`[data-nav="${nav}"]`) || box.querySelector('[data-nav]'));
+    if (again) again.focus();
+  }
 
   // Snacks: drag one from the tray into the yard and hold it out (they follow it about, jump for it
   // and nibble it from your hand), let go to drop it, or click to toss it next to your companion.
@@ -2714,6 +2726,7 @@
       case 'quit': api.command('quit'); break;
       case 'finish-welcome': await finishWelcome(); break;
       case 'm-cancel': closeModal(); break;
+      case 'bouquet': openBouquet(el.dataset.id, el.dataset.nav); break;
       case 'm-clear-time': {
         const t = document.getElementById('m-time');
         if (t) t.value = '';

@@ -95,6 +95,25 @@ html[data-mode='dark'] .gd-name { color: #e9f7ee; }
 .gd-bq-t { display: grid; gap: 3px; min-width: 0; }
 .gd-bq-t b { font-size: 14px; }
 .gd-bq-t .sub { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+button.gd-bq { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.gd-bq:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+button.gd-bq:hover img { transform: translateY(-2px); }
+button.gd-bq img { transition: transform 0.15s; }
+@media (prefers-reduced-motion: reduce) { button.gd-bq:hover img { transform: none; } }
+
+/* A pressed bouquet, up close (click one on the Trophy Shelf) */
+.modal.bouquet-modal { width: min(560px, 100%); }
+.gd-bqv-frame { display: flex; justify-content: center; padding: 16px; background: color-mix(in srgb, var(--accent) 7%, var(--card-2)); border: 2px solid var(--line-2); }
+.gd-bqv-frame img { image-rendering: pixelated; max-width: 100%; height: auto; }
+.gd-bqv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gd-bqv-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 12px 6px 8px;
+  background: color-mix(in srgb, var(--c) 10%, var(--card)); border: 2px solid color-mix(in srgb, var(--c) 40%, var(--line-2)); }
+.gd-bqv-list img { image-rendering: pixelated; }
+.gd-bqv-list li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gd-bqv-list b { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 14px; }
+.gd-bqv-list .dot { flex: none; width: 9px; height: 9px; background: var(--c); box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 50%, #5b3f3a); }
+.gd-bqv-list .sub { font-size: 12.5px; }
+.gd-bqv-nav { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 
 @media (max-width: 560px) {
   .gd-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

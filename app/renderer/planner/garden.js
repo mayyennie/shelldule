@@ -1,6 +1,7 @@
 // The subject garden, up close: every subject's plant in a big flower bed, opened from the bed in the yard.
 // Tap a plant to see its subject and what it grew from. "Start a new term" presses this term's flowers into a
-// bouquet for the Trophy Shelf and plants fresh seeds. Plants only ever grow: it's meant to feel gentle.
+// bouquet for the Trophy Shelf and plants fresh seeds; click a bouquet there to see it up close.
+// Plants only ever grow: it's meant to feel gentle.
 (function () {
   const S = window.LCSprites;
   const A = window.LCActions;
@@ -237,17 +238,52 @@
     return `<section class="card pad gd-shelf">
         <h2>${icon('sprout')} Pressed bouquets <span class="count">${list.length}</span></h2>
         <p class="sub">Each term's flowers from your subject garden, pressed and kept.</p>
-        <div class="gd-bouquets">${list.map((b) => `<div class="gd-bq" title="${esc(b.flowers.map((f) => `${f.name}: ${A.GARDEN_STAGE_NAME[A.GARDEN_STAGES[f.stage]].toLowerCase()}`).join(', '))}">
+        <div class="gd-bouquets">${list.map((b) => `<button type="button" class="gd-bq" data-a="bouquet" data-id="${esc(b.id)}" aria-label="${esc(`See ${b.name} up close`)}">
             <img src="${bouquetURL(b, 3)}" alt="" width="${S.BOUQUET_W * 3}" height="${S.BOUQUET_H * 3}">
             <span class="gd-bq-t"><b>${esc(b.name)}</b>
-              <span class="sub">${b.from && b.to ? `${esc(day(b.from))} to ${esc(day(b.to))}` : esc(day(b.to))}</span>
+              <span class="sub">${esc(dates(b))}</span>
               <span class="sub">${plural(b.flowers.length, 'flower')}: ${esc(b.flowers.map((f) => f.name).join(', '))}</span></span>
-          </div>`).join('')}</div>
+          </button>`).join('')}</div>
       </section>`;
+  }
+
+  const dates = (b) => (b.from && b.to && b.from !== b.to ? `${day(b.from)} to ${day(b.to)}` : day(b.to || b.from));
+  const stageName = (f) => A.GARDEN_STAGE_NAME[A.GARDEN_STAGES[f.stage]];
+
+  /** A pressed bouquet, up close: opened from the Trophy Shelf. '' if there's no such bouquet. */
+  function bouquetHTML(s, id) {
+    const all = (s.garden && s.garden.bouquets) || [];
+    const i = all.findIndex((b) => b.id === id);
+    if (i < 0) return '';
+    const b = all[i];
+    const sum = (k) => b.flowers.reduce((n, f) => n + f[k], 0);
+    const focus = sum('focus');
+    const tile = (n, l) => `<div class="tile"><div class="n">${n}</div><div class="l">${l}</div></div>`;
+    // Older bouquets are further down the shelf (it shows the newest first).
+    const nav = (x, dir) => (x ? `<button type="button" class="btn ghost small" data-a="bouquet" data-id="${esc(x.id)}" data-nav="${dir}">${dir === 'older' ? `${icon('left')} ${esc(x.name)}` : `${esc(x.name)} ${icon('right')}`}</button>` : '<span></span>');
+    const flower = (f) => {
+      const from = grownFrom(f);
+      return `<li style="--c:${esc(f.color)}">
+          <img src="${plantURL(f.kind, f.stage, S.mixHex(f.color, '#f6ead8', 0.18), 2)}" alt="" width="${S.PLANT_W * 2}" height="${S.PLANT_H * 2}">
+          <div><b><i class="dot"></i>${esc(f.name)} <span class="chip gd-stage">${esc(stageName(f))}</span></b>
+            <span class="sub">A ${FLOWER_NAME[f.kind] || 'flower'}.${from ? ` Grown from ${esc(from)}.` : ''}</span></div>
+        </li>`;
+    };
+    return `<div class="gd gd-bqv">
+        <div class="gd-top">
+          <div><h2>${icon('sprout')} ${esc(b.name)}</h2>
+            <p class="sub">${esc(dates(b))}${dates(b) ? '. ' : ''}${plural(b.flowers.length, 'flower')} pressed from your subject garden.</p></div>
+          <button type="button" class="icon-btn" data-a="m-cancel" aria-label="Close">${icon('x')}</button>
+        </div>
+        <div class="gd-bqv-frame"><img src="${bouquetURL(b, 6)}" alt="${esc(`A pressed bouquet of ${b.flowers.map((f) => f.name).join(', ')}`)}" width="${S.BOUQUET_W * 6}" height="${S.BOUQUET_H * 6}"></div>
+        <div class="tiles gd-tiles">${tile(b.flowers.length, b.flowers.length === 1 ? 'Flower' : 'Flowers')}${tile(sum('todos'), 'To-dos done')}${tile(sum('deadlines'), 'Deadlines met')}${tile(focus ? mins(focus) : '0', 'Focus time')}</div>
+        <ul class="gd-bqv-list">${b.flowers.map(flower).join('')}</ul>
+        ${all.length > 1 ? `<div class="gd-bqv-nav">${nav(all[i - 1], 'older')}${nav(all[i + 1], 'newer')}</div>` : ''}
+      </div>`;
   }
 
   /** The words for a plant reaching a new stage (an effect from LCActions: { type: 'grow', name, stage }). */
   const growLine = (fx) => (GROW_LINE[fx.stage] ? GROW_LINE[fx.stage](fx.name) : `${fx.name} grew!`);
 
-  window.Garden = { create, shelfHTML, growLine };
+  window.Garden = { create, shelfHTML, bouquetHTML, growLine };
 })();
